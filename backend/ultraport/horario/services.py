@@ -230,14 +230,44 @@ def publicar_malla(malla, exigir_cupos=None, *, actor):
 @transaction.atomic
 def crear_inasistencia(datos, *, actor):
     """Aviso de inasistencia del propio trabajador (el usuario sale de la sesión, no del body)."""
+    datos = dict(datos)
+    bloques = datos.pop('bloques', [])
     notificacion = NotificacionInasistencia.objects.create(id_usuario=actor, **datos)
+    notificacion.bloques.set(bloques)
     # Sin motivo ni adjunto: pueden contener datos de salud.
     registrar(actor, Acciones.INASISTENCIA_CREAR, Entidades.INASISTENCIA, notificacion.pk, {
         'trabajador': actor.pk,
         'fecha_inicio': notificacion.fecha_inicio,
         'fecha_fin': notificacion.fecha_fin,
+        # orden_secuencia de los turnos; [] = todo el día.
+        'turnos': sorted(b.orden_secuencia for b in bloques),
     })
     return notificacion
+
+
+def conflictos_de_aviso(notificacion):
+    """
+    Asignaciones activas del trabajador en los turnos que cubre el aviso
+    (mallas publicadas o en borrador), para que el encargado lo reemplace.
+    El turno pertenece al día de su malla, igual que en el validador.
+    """
+    qs = (
+        Asignacion.objects
+        .filter(
+            id_usuario=notificacion.id_usuario_id,
+            estado__in=ESTADOS_ACTIVOS,
+            id_turno__id_malla__fecha__gte=notificacion.fecha_inicio,
+            id_turno__id_malla__fecha__lte=notificacion.fecha_hasta,
+        )
+        .select_related(
+            'id_turno__id_malla', 'id_turno__id_bloque', 'id_turno__id_area', 'id_turno__id_puesto',
+        )
+        .order_by('id_turno__id_malla__fecha', 'id_turno__id_bloque__orden_secuencia', 'id_asignacion')
+    )
+    bloques = list(notificacion.bloques.all())
+    if bloques:
+        qs = qs.filter(id_turno__id_bloque__in=bloques)
+    return list(qs)
 
 
 @transaction.atomic

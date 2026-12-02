@@ -9,7 +9,7 @@ from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from horario.models import Asignacion, Malla, NotificacionInasistencia
+from horario.models import Asignacion, BloqueTurno, Malla, NotificacionInasistencia
 from horario.tests_malla import _BaseMalla, _rut_valido
 from usuarios.models import Contrato, Puesto, Rol, TipoLicencia, Usuario
 from usuarios.permissions import Roles
@@ -218,13 +218,14 @@ class AuditoriaInasistenciasTests(_BaseAuditoria, APITestCase):
         self._preparar_api()
         self.trabajador = self._trabajador()
 
-    def _enviar_aviso(self):
+    def _enviar_aviso(self, **extra):
         self.client.force_authenticate(self.trabajador)
         resp = self.client.post('/api/inasistencias/mis-avisos/', {
             'motivo': MOTIVO_SENSIBLE,
             'fecha_inicio': self.futura.isoformat(),
             'fecha_fin': (self.futura + timedelta(days=2)).isoformat(),
             'url_adjunto': SimpleUploadedFile('licencia.pdf', b'%PDF-1.4', content_type='application/pdf'),
+            **extra,
         }, format='multipart')
         self.client.force_authenticate(self.encargado)
         return resp
@@ -238,7 +239,18 @@ class AuditoriaInasistenciasTests(_BaseAuditoria, APITestCase):
             'trabajador': self.trabajador.pk,
             'fecha_inicio': self.futura.isoformat(),
             'fecha_fin': (self.futura + timedelta(days=2)).isoformat(),
+            'turnos': [],
         })
+
+    def test_crear_aviso_por_turnos_registra_los_turnos_sin_motivo(self):
+        tercero, primero = (BloqueTurno.objects.get(orden_secuencia=n) for n in (3, 1))
+        resp = self._enviar_aviso(bloques=[tercero.pk, primero.pk])
+        self.assertEqual(resp.status_code, 201, resp.data)
+        registro = self.assertRegistro(
+            Acciones.INASISTENCIA_CREAR, Entidades.INASISTENCIA, resp.data['id_notificacion'], actor=self.trabajador)
+        self.assertEqual(registro.detalle['turnos'], [1, 3])
+        self.assertNotIn('motivo', registro.detalle)
+        self.assertNotIn(MOTIVO_SENSIBLE, str(registro.detalle))
 
     def test_aviso_invalido_no_registra(self):
         self.client.force_authenticate(self.trabajador)

@@ -183,28 +183,88 @@ class ReglasAsignacionTests(TestCase):
 
     # --- inasistencia ---
 
-    def _inasistencia(self, usuario, inicio, fin=None, estado=NotificacionInasistencia.APROBADO):
-        return NotificacionInasistencia.objects.create(
+    def _inasistencia(self, usuario, inicio, fin=None, estado=NotificacionInasistencia.APROBADO, bloques=()):
+        aviso = NotificacionInasistencia.objects.create(
             id_usuario=usuario, motivo='Licencia', fecha_inicio=inicio,
             fecha_fin=fin, estado=estado,
         )
+        aviso.bloques.set(bloques)
+        return aviso
 
-    def test_inasistencia_del_dia_siguiente_bloquea_noche_anterior(self):
+    def _errores(self, usuario, fecha, bloque):
+        """Solo valida (no asigna), para revisar varios turnos del mismo día."""
+        return validar_asignacion(usuario, self._turno(fecha, bloque))
+
+    # El 3° turno pertenece al día en que empieza: un aviso para el día X no
+    # afecta la noche de X-1, aunque esa noche termine en X.
+
+    def test_inasistencia_del_dia_siguiente_no_bloquea_noche_anterior(self):
         t = self._trabajador(self.eventual)
         self._inasistencia(t, _dia(1), _dia(3))
-        self.assertBloqueado(self._asignar(t, _dia(0), self.tercero), MSG_INASISTENCIA)
-        # El turno de día de esa misma fecha no se ve afectado.
-        self.assertPermitido(self._asignar(t, _dia(0), self.primero))
+        self.assertPermitido(self._errores(t, _dia(0), self.tercero))
+        self.assertBloqueado(self._errores(t, _dia(1), self.tercero), MSG_INASISTENCIA)
 
-    def test_inasistencia_de_un_dia_sin_fecha_fin_bloquea_noche_anterior(self):
+    def test_inasistencia_de_un_dia_sin_fecha_fin_no_bloquea_noche_anterior(self):
         t = self._trabajador(self.eventual)
         self._inasistencia(t, _dia(1))
-        self.assertBloqueado(self._asignar(t, _dia(0), self.tercero), MSG_INASISTENCIA)
+        self.assertPermitido(self._errores(t, _dia(0), self.tercero))
+
+    def test_aviso_con_tercer_turno_bloquea_la_noche_de_ese_dia(self):
+        t = self._trabajador(self.eventual)
+        self._inasistencia(t, _dia(0), bloques=[self.tercero])
+        self.assertBloqueado(self._errores(t, _dia(0), self.tercero), MSG_INASISTENCIA)
+        self.assertPermitido(self._errores(t, _dia(1), self.tercero))
+
+    def test_aviso_aprobado_bloquea_solo_su_turno(self):
+        t = self._trabajador(self.eventual)
+        self._inasistencia(t, _dia(0), bloques=[self.segundo])
+        self.assertBloqueado(self._errores(t, _dia(0), self.segundo), MSG_INASISTENCIA)
+        self.assertPermitido(self._errores(t, _dia(0), self.primero))
+        self.assertPermitido(self._errores(t, _dia(0), self.tercero))
+        # Y se puede asignar de verdad a otro turno el mismo día.
+        self.assertPermitido(self._asignar(t, _dia(0), self.primero))
+
+    def test_aviso_con_varios_turnos_en_rango(self):
+        t = self._trabajador(self.eventual)
+        self._inasistencia(t, _dia(0), _dia(2), bloques=[self.primero, self.tercero])
+        for n in range(3):
+            self.assertBloqueado(self._errores(t, _dia(n), self.primero), MSG_INASISTENCIA)
+            self.assertBloqueado(self._errores(t, _dia(n), self.tercero), MSG_INASISTENCIA)
+            self.assertPermitido(self._errores(t, _dia(n), self.segundo))
+        self.assertPermitido(self._errores(t, _dia(3), self.primero))
+
+    def test_aviso_sin_turnos_bloquea_todo_el_dia(self):
+        t = self._trabajador(self.eventual)
+        self._inasistencia(t, _dia(0), _dia(0))
+        for bloque in (self.primero, self.segundo, self.tercero):
+            self.assertBloqueado(self._errores(t, _dia(0), bloque), MSG_INASISTENCIA)
+
+    def test_aviso_antiguo_sin_bloques_sigue_funcionando(self):
+        # Como los avisos previos a la migración: sin turnos y sin fecha de término.
+        t = self._trabajador(self.eventual)
+        aviso = NotificacionInasistencia.objects.create(
+            id_usuario=t, motivo='Licencia', fecha_inicio=_dia(0),
+            estado=NotificacionInasistencia.APROBADO,
+        )
+        self.assertTrue(aviso.todo_el_dia)
+        for bloque in (self.primero, self.segundo, self.tercero):
+            self.assertBloqueado(self._errores(t, _dia(0), bloque), MSG_INASISTENCIA)
+        self.assertPermitido(self._errores(t, _dia(1), self.primero))
+
+    def test_aviso_de_otro_trabajador_no_bloquea(self):
+        t = self._trabajador(self.eventual)
+        self._inasistencia(self._trabajador(self.eventual), _dia(0))
+        self.assertPermitido(self._errores(t, _dia(0), self.primero))
 
     def test_inasistencia_pendiente_no_bloquea(self):
         t = self._trabajador(self.eventual)
-        self._inasistencia(t, _dia(1), estado=NotificacionInasistencia.PENDIENTE)
+        self._inasistencia(t, _dia(0), estado=NotificacionInasistencia.PENDIENTE, bloques=[self.tercero])
         self.assertPermitido(self._asignar(t, _dia(0), self.tercero))
+
+    def test_inasistencia_rechazada_no_bloquea(self):
+        t = self._trabajador(self.eventual)
+        self._inasistencia(t, _dia(0), estado=NotificacionInasistencia.RECHAZADO)
+        self.assertPermitido(self._errores(t, _dia(0), self.primero))
 
 
 class ContratoNochesTests(APITestCase):

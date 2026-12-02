@@ -8,22 +8,59 @@ from usuarios.permissions import Roles
 from .models import Asignacion, ESTADOS_ACTIVOS, NotificacionInasistencia
 
 VENTANA_RACHA_DIAS = 14
-def tiene_inasistencia_aprobada(usuario, fecha, hasta=None):
-    """True si una inasistencia aprobada cubre algún día entre fecha y hasta (inclusive)."""
-    hasta = hasta or fecha
+MSG_AVISO_APROBADO = 'Tiene una inasistencia aprobada para este turno.'
+MSG_AVISO_PENDIENTE = 'Tiene un aviso pendiente para este turno.'
+
+
+def avisos_que_cubren(fecha, bloque, estados, usuarios=None):
+    """
+    Avisos (en esos estados) que cubren el turno `bloque` de la malla del día `fecha`.
+
+    El turno pertenece al día en que empieza: el 3° turno del día X lo cubre un
+    aviso para X aunque termine en X+1. Un aviso sin turnos cubre todo el día.
+    Sin fecha_fin, el aviso es solo por fecha_inicio. `usuarios`: uno o varios.
+    """
+    qs = avisos_del_dia(fecha, estados).filter(Q(bloques__isnull=True) | Q(bloques=bloque))
+    if usuarios is not None:
+        if isinstance(usuarios, Usuario):
+            qs = qs.filter(id_usuario=usuarios)
+        else:
+            qs = qs.filter(id_usuario__in=usuarios)
+    return qs.distinct()
+
+
+def avisos_del_dia(fecha, estados):
+    """Avisos (en esos estados) cuyo rango de fechas incluye `fecha`."""
     return (
         NotificacionInasistencia.objects
-        .filter(
-            id_usuario=usuario,
-            estado=NotificacionInasistencia.APROBADO,
-            fecha_inicio__lte=hasta,
-        )
-        .filter(
-            Q(fecha_fin__gte=fecha)
-            | Q(fecha_fin__isnull=True, fecha_inicio__gte=fecha)
-        )
-        .exists()
+        .filter(estado__in=estados, fecha_inicio__lte=fecha)
+        .filter(Q(fecha_fin__gte=fecha) | Q(fecha_fin__isnull=True, fecha_inicio=fecha))
     )
+
+
+def coberturas_por_estado(fecha, estados):
+    """
+    {estado: {id_usuario: None | {id_bloque, ...}}} de los avisos del día, por
+    estado (None = todo el día). Una sola consulta (más el prefetch de turnos)
+    sin importar cuántos estados, avisos o asignaciones haya: sirve para marcar
+    una malla completa. Misma regla que avisos_que_cubren (rango de
+    avisos_del_dia, sin turnos = todo el día, el turno es del día de su malla).
+    """
+    coberturas = {estado: {} for estado in estados}
+    for aviso in avisos_del_dia(fecha, estados).prefetch_related('bloques'):
+        ids = {b.pk for b in aviso.bloques.all()}
+        cobertura = coberturas[aviso.estado]
+        actual = cobertura.get(aviso.id_usuario_id, set())
+        cobertura[aviso.id_usuario_id] = None if not ids or actual is None else actual | ids
+    return coberturas
+
+
+def cubre(cobertura, id_usuario, id_bloque):
+    """True si la cobertura (una de coberturas_por_estado) incluye ese turno."""
+    if id_usuario not in cobertura:
+        return False
+    bloques = cobertura[id_usuario]
+    return bloques is None or id_bloque in bloques
 def asignaciones_activas(usuario, desde, hasta, excluir_id=None):
     qs = (
         Asignacion.objects
@@ -109,8 +146,8 @@ def validar_asignacion(usuario, turno, excluir_id=None):
     if contrato is None:
         return ['El trabajador no tiene contrato asignado.']
     inicio, fin = bloque.intervalo(fecha)
-    if tiene_inasistencia_aprobada(usuario, inicio.date(), fin.date()):
-        return ['Tiene una inasistencia aprobada que cubre la fecha del turno.']
+    if avisos_que_cubren(fecha, bloque, [NotificacionInasistencia.APROBADO], usuario).exists():
+        return [MSG_AVISO_APROBADO]
     errores = validar_competencias(usuario, turno)
     if errores:
         return errores

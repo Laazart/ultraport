@@ -22,6 +22,7 @@ from reportlab.platypus import (
 )
 
 from .models import ESTADOS_ACTIVOS, NotificacionInasistencia
+from .serializers import texto_turnos_aviso
 
 CONTENT_TYPE_PDF = 'application/pdf'
 CONTENT_TYPE_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -58,8 +59,8 @@ COLUMNAS_MALLA_RESTRINGIDA = [
     ('Código', 2), ('Nombre', 8), ('Función', 8), ('Máquina', 8.7),
 ]
 COLUMNAS_INASISTENCIAS = [
-    ('Fecha registro', 2.8), ('Nombre', 4), ('RUT', 2.3), ('Correo', 4.8),
-    ('Motivo', 5.6), ('Desde', 2), ('Hasta', 2), ('Estado', 2), ('Turno', 1.2),
+    ('Fecha registro', 2.8), ('Nombre', 4), ('RUT', 2.3), ('Correo', 4.5),
+    ('Motivo', 5.2), ('Desde', 2), ('Hasta', 2), ('Turnos', 1.9), ('Estado', 2),
 ]
 
 
@@ -125,6 +126,7 @@ def inasistencias_en_rango(desde, hasta, estado=None):
     qs = (
         NotificacionInasistencia.objects
         .select_related('id_usuario')
+        .prefetch_related('bloques')
         .filter(fecha_inicio__lte=hasta)
         .filter(Q(fecha_fin__gte=desde) | Q(fecha_fin__isnull=True, fecha_inicio__gte=desde))
         .order_by('fecha_inicio', 'id_notificacion')
@@ -144,8 +146,8 @@ def _datos_inasistencia(n):
         'Motivo': n.motivo,
         'Desde': n.fecha_inicio,
         'Hasta': n.fecha_fin or n.fecha_inicio,
+        'Turnos': texto_turnos_aviso(n),
         'Estado': n.get_estado_display(),
-        'Turno': str(n.id_turno) if n.id_turno else '—',
     }
 
 

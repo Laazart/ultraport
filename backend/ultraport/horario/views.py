@@ -11,16 +11,17 @@ from .plantillas import PLANTILLA_BASE, BLOQUES_PLANTILLA
 from django.utils import timezone
 from rest_framework.decorators import action
 
-from .reglas import evaluar_candidatos
+from .reglas import MSG_AVISO_PENDIENTE, avisos_que_cubren, evaluar_candidatos
 from .serializers_horario import FiltroFechaSerializer, RangoFechasSerializer
 from .serializers import (
     AsignacionSerializer, BloqueTurnoSerializer, IniciarPlanificacionSerializer, MallaSerializer, MoverAsignacionSerializer,
-    ReemplazarAsignacionSerializer, TurnoSerializer, CambiarEstadoSerializer, NotificacionInasistenciaSerializer
+    ReemplazarAsignacionSerializer, TurnoSerializer, CambiarEstadoSerializer, NotificacionInasistenciaSerializer,
+    horario_de, nombre_turno,
 )
 from .services import (
     asignar_usuario, autocompletar_malla, iniciar_planificacion, mover_asignacion,
     publicar_malla, quitar_asignacion, reemplazar_asignacion, requerimientos_desde_plantilla,
-    crear_inasistencia, cambiar_estado_inasistencia,
+    crear_inasistencia, cambiar_estado_inasistencia, conflictos_de_aviso,
 )
 from .reportes import pdf_inasistencias, pdf_malla, xlsx_inasistencias, xlsx_malla
 class MisAvisosView(generics.ListCreateAPIView):
@@ -30,9 +31,9 @@ class MisAvisosView(generics.ListCreateAPIView):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_queryset(self):
-        return NotificacionInasistencia.objects.select_related('id_usuario').filter(
-            id_usuario=self.request.user
-        )
+        return NotificacionInasistencia.objects.select_related('id_usuario').prefetch_related(
+            'bloques'
+        ).filter(id_usuario=self.request.user)
 
     def perform_create(self, serializer):
         # El trabajador sale del token, nunca del body.
@@ -45,7 +46,7 @@ class AvisosListView(generics.ListAPIView):
     permiso_requerido = Permisos.GESTIONAR_INASISTENCIA
 
     def get_queryset(self):
-        qs = NotificacionInasistencia.objects.select_related('id_usuario')
+        qs = NotificacionInasistencia.objects.select_related('id_usuario').prefetch_related('bloques')
         estado = self.request.query_params.get('estado')
         if estado:
             qs = qs.filter(estado=estado)
@@ -61,13 +62,32 @@ class CambiarEstadoView(APIView):
         serializer = CambiarEstadoSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        cambiar_estado_inasistencia(
-            notificacion, serializer.validated_data['estado'], actor=request.user)
+        nuevo = serializer.validated_data['estado']
+        cambiar_estado_inasistencia(notificacion, nuevo, actor=request.user)
 
-        return Response(
-            NotificacionInasistenciaSerializer(notificacion, context={'request': request}).data,
-            status=status.HTTP_200_OK,
+        data = NotificacionInasistenciaSerializer(notificacion, context={'request': request}).data
+        # Al aprobar: turnos donde el trabajador ya está asignado, para reemplazarlo.
+        # No bloquea la aprobación.
+        conflictos = (
+            conflictos_de_aviso(notificacion) if nuevo == NotificacionInasistencia.APROBADO else []
         )
+        data['conflictos'] = [_conflicto(a) for a in conflictos]
+        return Response(data, status=status.HTTP_200_OK)
+
+
+def _conflicto(asignacion):
+    turno = asignacion.id_turno
+    bloque = turno.id_bloque
+    return {
+        'id_asignacion': asignacion.id_asignacion,
+        'fecha': turno.id_malla.fecha,
+        'orden_turno': bloque.orden_secuencia,
+        'turno': nombre_turno(bloque),
+        'horario': horario_de(bloque),
+        'area': turno.id_area.nombre_area if turno.id_area else None,
+        'puesto': turno.id_puesto.nombre_puesto,
+        'estado_malla': turno.id_malla.estado,
+    }
 
 def _manana():
     return timezone.localdate() + timedelta(days=1)
@@ -141,9 +161,10 @@ class MallaViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class BloquesView(generics.ListAPIView):
+    # Catálogo de horarios: lo usa también el trabajador al avisar una inasistencia.
     serializer_class = BloqueTurnoSerializer
     permission_classes = [IsAuthenticated, TienePermiso]
-    permiso_requerido = Permisos.PLANIFICAR_TURNOS
+    permiso_requerido = Permisos.VER_HORARIO
     pagination_class = None
     queryset = BloqueTurno.objects.order_by('orden_secuencia')
 
@@ -159,6 +180,14 @@ class TurnoViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=['get'])
     def candidatos(self, request, pk=None):
         turno = self.get_object()
+        evaluados = evaluar_candidatos(turno)
+        # Un aviso pendiente no bloquea, pero el encargado debe verlo.
+        con_pendiente = set(
+            avisos_que_cubren(
+                turno.id_malla.fecha, turno.id_bloque, [NotificacionInasistencia.PENDIENTE],
+                [usuario.pk for usuario, _, _ in evaluados],
+            ).values_list('id_usuario', flat=True)
+        )
         data = [
             {
                 'id_usuario': usuario.pk,
@@ -169,8 +198,9 @@ class TurnoViewSet(viewsets.ReadOnlyModelViewSet):
                 'horas_semana': horas,
                 'asignable': not errores,
                 'motivos': errores,
+                'advertencias': [MSG_AVISO_PENDIENTE] if usuario.pk in con_pendiente else [],
             }
-            for usuario, horas, errores in evaluar_candidatos(turno)
+            for usuario, horas, errores in evaluados
         ]
         return Response(data)
 
