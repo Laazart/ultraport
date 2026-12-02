@@ -2,6 +2,7 @@ from django.conf import settings
 from django.db import models
 from datetime import date, datetime, timedelta
 from django.db.models import Q
+from django.db.models.functions import Lower
 from django.utils import timezone
 from usuarios.models import Usuario, Puesto, TipoLicencia, Maquinaria
 
@@ -115,10 +116,44 @@ class Area(models.Model):
 
     def __str__(self):
         return self.nombre_area
+
+
+class Faena(models.Model):
+    """
+    Lugar de trabajo de un turno (bloque) de una malla, con el nombre que da la
+    jefatura ese día ("Terminal 1", "Buque María"...). El Area es solo la
+    categoría general, opcional.
+    """
+    id_faena = models.AutoField(primary_key=True)
+    id_malla = models.ForeignKey(Malla, on_delete=models.CASCADE, related_name='faenas')
+    id_bloque = models.ForeignKey(BloqueTurno, on_delete=models.PROTECT, related_name='faenas')
+    nombre = models.CharField(max_length=100)
+    id_area = models.ForeignKey(Area, on_delete=models.PROTECT, null=True, blank=True, related_name='faenas')
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        db_table = 'faena'
+        ordering = ['orden', 'id_faena']
+        constraints = [
+            models.UniqueConstraint(
+                Lower('nombre'), 'id_malla', 'id_bloque', name='uniq_faena_nombre_por_bloque',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.nombre} ({self.id_malla_id}/{self.id_bloque_id})'
+
+
+class FaenaInconsistente(ValueError):
+    """El turno no coincide con la malla o el bloque de su faena."""
+
+
 class Turno(models.Model):
     id_turno = models.AutoField(primary_key=True)
+    # id_malla e id_bloque repiten los de la faena (los usan el validador, los
+    # filtros y los reportes); save() los mantiene iguales.
     id_malla = models.ForeignKey(Malla, on_delete=models.CASCADE, related_name='turnos')
-    id_area = models.ForeignKey(Area, on_delete=models.PROTECT, related_name='turnos', null=True, blank=True)    
+    id_faena = models.ForeignKey(Faena, on_delete=models.PROTECT, related_name='turnos')
     id_bloque = models.ForeignKey(BloqueTurno, on_delete=models.PROTECT)
     id_puesto = models.ForeignKey(Puesto, on_delete=models.PROTECT)
     id_maquinaria_req = models.ForeignKey(
@@ -133,10 +168,27 @@ class Turno(models.Model):
 
     class Meta:
         db_table = 'turno'
-        ordering = ['id_area__nombre_area', 'id_bloque__orden_secuencia', 'id_puesto_id']
+        ordering = ['id_faena__orden', 'id_faena_id', 'id_puesto_id']
+        constraints = [
+            models.UniqueConstraint(fields=['id_faena', 'id_puesto'], name='uniq_puesto_por_faena'),
+        ]
 
-def __str__(self):
+    def __str__(self):
         return f'{self.id_malla.fecha} - {self.id_bloque} - {self.id_puesto}'
+
+    def save(self, *args, **kwargs):
+        faena = self.id_faena
+        if self.id_malla_id is None:
+            self.id_malla_id = faena.id_malla_id
+        if self.id_bloque_id is None:
+            self.id_bloque_id = faena.id_bloque_id
+        if (self.id_malla_id, self.id_bloque_id) != (faena.id_malla_id, faena.id_bloque_id):
+            raise FaenaInconsistente(
+                'El turno debe tener la misma malla y el mismo bloque que su faena.'
+            )
+        super().save(*args, **kwargs)
+
+
 class Asignacion(models.Model):
     class Estados(models.TextChoices):
         BORRADOR = 'borrador', 'Borrador'

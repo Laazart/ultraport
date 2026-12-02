@@ -17,6 +17,7 @@ from usuarios.tests import contrato_de_tipo
 from usuarios.validar_rut import calcular_digito_verificador
 from .models import Area, Asignacion, BloqueTurno, Malla, NotificacionInasistencia, Turno
 from .reportes import CONTENT_TYPE_PDF, CONTENT_TYPE_XLSX
+from .fabricas_test import turno_de
 
 FECHA = date(2026, 11, 20)
 _ruts = count(80000000)
@@ -73,10 +74,8 @@ class ReporteMallaTests(_BaseReportes):
         puesto = Puesto.objects.create(nombre_puesto='Operador reportes')
         primero = BloqueTurno.objects.get(orden_secuencia=1)
         tercero = BloqueTurno.objects.get(orden_secuencia=3)
-        turno = Turno.objects.create(
-            id_malla=self.malla, id_area=area, id_bloque=primero, id_puesto=puesto, cupos=2)
-        turno_noche = Turno.objects.create(
-            id_malla=self.malla, id_area=area, id_bloque=tercero, id_puesto=puesto, cupos=1)
+        turno = turno_de(self.malla, primero, puesto, area=area, cupos=2)
+        turno_noche = turno_de(self.malla, tercero, puesto, area=area, cupos=1)
         for usuario in (self.trabajador, self.companero):
             Asignacion.objects.create(
                 id_turno=turno, id_usuario=usuario, estado=Asignacion.Estados.CONFIRMADO)

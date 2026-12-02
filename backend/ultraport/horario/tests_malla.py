@@ -18,6 +18,7 @@ from usuarios.tests import contrato_de_tipo
 from usuarios.validar_rut import calcular_digito_verificador
 from .models import Asignacion, BloqueTurno, Malla, NotificacionInasistencia, Turno
 from .plantillas import PLANTILLA_BASE
+from .fabricas_test import turno_de
 from .reglas import avisos_que_cubren, coberturas_por_estado, cubre
 from .serializers import TurnoSerializer
 from .services import (
@@ -82,9 +83,7 @@ class _BaseMalla:
         return malla
 
     def _turno(self, malla, bloque, cupos=2, **extra):
-        return Turno.objects.create(
-            id_malla=malla, id_bloque=bloque, id_puesto=self.puesto, cupos=cupos, **extra,
-        )
+        return turno_de(malla, bloque, self.puesto, cupos=cupos, **extra)
 
     def _asignacion(self, turno, usuario, estado=Asignacion.Estados.BORRADOR):
         return Asignacion.objects.create(id_turno=turno, id_usuario=usuario, estado=estado)

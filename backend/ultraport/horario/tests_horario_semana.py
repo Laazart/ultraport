@@ -11,6 +11,7 @@ from usuarios.permissions import Roles
 from usuarios.validar_rut import calcular_digito_verificador
 from .consultas_horario import SIN_TURNOS
 from .models import Area, Asignacion, BloqueTurno, Malla, Turno
+from .fabricas_test import turno_de
 
 URL = '/api/horario/semana/'
 LUNES = date(2026, 11, 16)
@@ -85,9 +86,9 @@ class HorarioSemanaTests(APITestCase):
         return Malla.objects.create(fecha=fecha, estado=estado)
 
     def _turno(self, malla, bloque, puesto=None, area=None, maquina=None):
-        return Turno.objects.create(
-            id_malla=malla, id_bloque=bloque, id_puesto=puesto or self.capataz,
-            id_area=area or self.naves, id_maquinaria_req=maquina, cupos=50)
+        return turno_de(
+            malla, bloque, puesto or self.capataz, area=area or self.naves,
+            id_maquinaria_req=maquina, cupos=50)
 
     def _asignar(self, turno, usuario, estado=Asignacion.Estados.CONFIRMADO):
         return Asignacion.objects.create(id_turno=turno, id_usuario=usuario, estado=estado)

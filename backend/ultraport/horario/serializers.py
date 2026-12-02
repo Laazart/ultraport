@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import NotificacionInasistencia, BloqueTurno, Malla, Turno, Asignacion, ESTADOS_ACTIVOS
+from .models import Area, NotificacionInasistencia, BloqueTurno, Malla, Turno, Asignacion, ESTADOS_ACTIVOS
 from .reglas import coberturas_por_estado, cubre
 
 from usuarios.models import Usuario
@@ -180,7 +180,9 @@ def coberturas_de_malla(malla):
 class TurnoSerializer(serializers.ModelSerializer):
     bloque = BloqueTurnoSerializer(source='id_bloque', read_only=True)
     puesto = serializers.CharField(source='id_puesto.nombre_puesto', read_only=True)
-    area = serializers.CharField(source='id_area.nombre_area', read_only=True)
+    # Área general, tomada de la faena (se mantiene por compatibilidad).
+    id_area = serializers.IntegerField(source='id_faena.id_area_id', read_only=True, allow_null=True)
+    area = serializers.CharField(source='id_faena.id_area.nombre_area', read_only=True, allow_null=True)
     asignaciones = serializers.SerializerMethodField()
 
     class Meta:
@@ -212,6 +214,11 @@ class TurnoSerializer(serializers.ModelSerializer):
         }
         return AsignacionSerializer(activas, many=True, context=contexto).data
 class RequerimientoTurnoSerializer(serializers.ModelSerializer):
+    # Área general opcional: se crea una faena por (bloque, área).
+    id_area = serializers.PrimaryKeyRelatedField(
+        queryset=Area.objects.all(), required=False, allow_null=True,
+    )
+
     class Meta:
         model = Turno
         fields = ['id_area', 'id_bloque', 'id_puesto', 'id_maquinaria_req', 'id_tipo_licencia_req', 'cupos']

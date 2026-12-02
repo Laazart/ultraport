@@ -20,7 +20,7 @@ from .serializers import (
 )
 from .services import (
     asignar_usuario, autocompletar_malla, iniciar_planificacion, mover_asignacion,
-    publicar_malla, quitar_asignacion, reemplazar_asignacion, requerimientos_desde_plantilla,
+    publicar_malla, quitar_asignacion, reemplazar_asignacion, iniciar_malla_del_dia,
     crear_inasistencia, cambiar_estado_inasistencia, conflictos_de_aviso,
 )
 from .reportes import pdf_inasistencias, pdf_malla, xlsx_inasistencias, xlsx_malla
@@ -84,7 +84,7 @@ def _conflicto(asignacion):
         'orden_turno': bloque.orden_secuencia,
         'turno': nombre_turno(bloque),
         'horario': horario_de(bloque),
-        'area': turno.id_area.nombre_area if turno.id_area else None,
+        'area': turno.id_faena.id_area.nombre_area if turno.id_faena.id_area else None,
         'puesto': turno.id_puesto.nombre_puesto,
         'estado_malla': turno.id_malla.estado,
     }
@@ -101,7 +101,10 @@ class MallaViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         qs = (
             Malla.objects
-            .prefetch_related('turnos__id_bloque', 'turnos__id_puesto', 'turnos__asignaciones__id_usuario')
+            .prefetch_related(
+                'turnos__id_bloque', 'turnos__id_faena__id_area', 'turnos__id_puesto',
+                'turnos__asignaciones__id_usuario',
+            )
             .order_by('-fecha')
         )
         if self.action == 'list':
@@ -128,15 +131,16 @@ class MallaViewSet(viewsets.ReadOnlyModelViewSet):
 
         existente = self.get_queryset().filter(fecha=fecha).first()
         if existente is not None:
-            return Response(MallaSerializer(existente).data, status=status.HTTP_200_OK)
+            return Response(
+                {**MallaSerializer(existente).data, 'copiada_de': None}, status=status.HTTP_200_OK,
+            )
 
-        malla = iniciar_planificacion(
-            fecha=fecha,
-            requerimientos=requerimientos_desde_plantilla(),
-            creado_por=request.user,
-            plantilla=True,
+        # Copia faenas, puestos y cupos de la malla anterior (o usa la plantilla).
+        malla, origen = iniciar_malla_del_dia(fecha, actor=request.user)
+        return Response(
+            {**MallaSerializer(malla).data, 'copiada_de': origen.fecha if origen else None},
+            status=status.HTTP_201_CREATED,
         )
-        return Response(MallaSerializer(malla).data, status=status.HTTP_201_CREATED)
     @action(detail=False, methods=['post'], url_path='iniciar')
     def iniciar(self, request):
         serializer = IniciarPlanificacionSerializer(data=request.data)

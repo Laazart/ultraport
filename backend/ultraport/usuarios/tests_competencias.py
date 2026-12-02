@@ -5,6 +5,7 @@ from rest_framework.test import APITestCase
 
 from horario.models import BloqueTurno, Malla, Turno
 from horario.reglas import validar_asignacion
+from horario.fabricas_test import turno_de
 from .models import (
     Contrato, Maquinaria, Puesto, TipoLicencia,
     Usuario, UsuarioLicencia, UsuarioMaquinaria, UsuarioPuesto,
@@ -208,10 +209,10 @@ class QuitarLicenciaAfectaAsignacionTests(APITestCase):
         licencia = TipoLicencia.objects.create(nombre_licencia='D-QL', descripcion='Clase D')
 
         fecha = timezone.localdate() + timedelta(days=7)
-        turno = Turno.objects.create(
-            id_malla=Malla.objects.get_or_create(fecha=fecha)[0],
-            id_bloque=BloqueTurno.objects.get(orden_secuencia=1),
-            id_puesto=puesto, cupos=1, id_tipo_licencia_req=licencia,
+        turno = turno_de(
+            Malla.objects.get_or_create(fecha=fecha)[0],
+            BloqueTurno.objects.get(orden_secuencia=1),
+            puesto, cupos=1, id_tipo_licencia_req=licencia,
         )
 
         self.client.force_authenticate(encargado)

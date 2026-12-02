@@ -21,7 +21,7 @@ _SELECT_ASIGNACION = (
     'id_usuario',
     'id_turno__id_malla',
     'id_turno__id_bloque',
-    'id_turno__id_area',
+    'id_turno__id_faena__id_area',
     'id_turno__id_puesto',
     'id_turno__id_maquinaria_req',
 )
@@ -57,7 +57,8 @@ def _datos_bloque(bloque):
 
 
 def _area_de(turno):
-    return turno.id_area.nombre_area if turno.id_area else SIN_AREA
+    area = turno.id_faena.id_area
+    return area.nombre_area if area else SIN_AREA
 
 
 def _maquina_de(turno):

@@ -77,16 +77,16 @@ def _nombre(usuario):
 def _agrupar_turnos(malla, bloque_filtro=None):
     turnos = (
         malla.turnos
-        .select_related('id_bloque', 'id_area', 'id_puesto', 'id_maquinaria_req')
+        .select_related('id_bloque', 'id_faena__id_area', 'id_puesto', 'id_maquinaria_req')
         .prefetch_related('asignaciones__id_usuario__id_contrato')
-        .order_by('id_bloque__orden_secuencia', 'id_area__nombre_area', 'id_puesto__nombre_puesto')
+        .order_by('id_bloque__orden_secuencia', 'id_faena__id_area__nombre_area', 'id_puesto__nombre_puesto')
     )
     if bloque_filtro:
         turnos = turnos.filter(id_bloque__nombre_bloque=bloque_filtro)
 
     bloques = {}
     for t in turnos:
-        area = t.id_area.nombre_area if t.id_area else 'Sin área'
+        area = t.id_faena.id_area.nombre_area if t.id_faena.id_area else 'Sin área'
         bloques.setdefault(t.id_bloque, {}).setdefault(area, []).append(t)
     return bloques
 

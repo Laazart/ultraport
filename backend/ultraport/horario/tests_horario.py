@@ -8,6 +8,7 @@ from usuarios.models import Maquinaria, Puesto, Rol, Usuario
 from usuarios.permissions import Roles
 from usuarios.validar_rut import calcular_digito_verificador
 from .models import Area, Asignacion, BloqueTurno, Malla, Turno
+from .fabricas_test import turno_de
 
 URL = '/api/horario/dia/'
 FECHA = date(2026, 10, 24)
@@ -73,9 +74,7 @@ class HorarioDiaTests(APITestCase):
             id_rol=Rol.objects.get(pk=rol) if rol else None, **extra)
 
     def _turno(self, bloque, puesto, area=None, maquina=None):
-        return Turno.objects.create(
-            id_malla=self.malla, id_bloque=bloque, id_puesto=puesto,
-            id_area=area, id_maquinaria_req=maquina, cupos=50)
+        return turno_de(self.malla, bloque, puesto, area=area, id_maquinaria_req=maquina, cupos=50)
 
     def _asignar(self, turno, usuario, estado=Asignacion.Estados.BORRADOR):
         return Asignacion.objects.create(id_turno=turno, id_usuario=usuario, estado=estado)

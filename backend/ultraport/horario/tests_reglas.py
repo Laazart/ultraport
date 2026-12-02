@@ -11,6 +11,7 @@ from usuarios.tests import contrato_de_tipo
 from usuarios.validar_rut import calcular_digito_verificador
 from .models import Asignacion, BloqueTurno, Malla, NotificacionInasistencia, Turno
 from .reglas import validar_asignacion
+from .fabricas_test import turno_de
 
 LUNES = date(2026, 11, 16)
 MSG_CONSECUTIVAS = 'noche(s) seguida(s)'
@@ -75,9 +76,7 @@ class ReglasAsignacionTests(TestCase):
 
     def _turno(self, fecha, bloque):
         malla, _ = Malla.objects.get_or_create(fecha=fecha)
-        return Turno.objects.create(
-            id_malla=malla, id_bloque=bloque, id_puesto=self.puesto, cupos=10,
-        )
+        return turno_de(malla, bloque, self.puesto, cupos=10)
 
     def _asignar(self, usuario, fecha, bloque):
         """Valida y, si no hay errores, crea la asignación. Devuelve los errores."""
