@@ -3,7 +3,9 @@ from collections import Counter
 from datetime import date, timedelta
 from itertools import count
 
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APITestCase
@@ -16,6 +18,7 @@ from usuarios.tests import contrato_de_tipo
 from usuarios.validar_rut import calcular_digito_verificador
 from .models import Asignacion, BloqueTurno, Malla, NotificacionInasistencia, Turno
 from .plantillas import PLANTILLA_BASE
+from .reglas import avisos_que_cubren, coberturas_por_estado, cubre
 from .serializers import TurnoSerializer
 from .services import (
     asignar_usuario, autocompletar_malla, mover_asignacion, publicar_malla, quitar_asignacion,
@@ -86,11 +89,13 @@ class _BaseMalla:
     def _asignacion(self, turno, usuario, estado=Asignacion.Estados.BORRADOR):
         return Asignacion.objects.create(id_turno=turno, id_usuario=usuario, estado=estado)
 
-    def _inasistencia(self, usuario, inicio, fin=None):
-        return NotificacionInasistencia.objects.create(
+    def _inasistencia(self, usuario, inicio, fin=None, estado=NotificacionInasistencia.APROBADO, bloques=()):
+        aviso = NotificacionInasistencia.objects.create(
             id_usuario=usuario, motivo='Licencia médica', fecha_inicio=inicio,
-            fecha_fin=fin, estado=NotificacionInasistencia.APROBADO,
+            fecha_fin=fin, estado=estado,
         )
+        aviso.bloques.set(bloques)
+        return aviso
 
     def _activas(self, **filtros):
         return Asignacion.objects.filter(estado__in=['borrador', 'confirmado'], **filtros)
@@ -197,7 +202,8 @@ class MoverTests(_BaseMalla, TestCase):
         t = self._trabajador()
         malla = self._malla(_dia(0))
         a = self._asignacion(self._turno(malla, self.primero), t)
-        self._inasistencia(t, _dia(1))
+        # Aviso solo para el 3° turno: no afecta su turno actual, pero impide moverlo ahí.
+        self._inasistencia(t, _dia(0), bloques=[self.tercero])
         with self.assertRaises(ValidationError) as ctx:
             mover_asignacion(a, self._turno(malla, self.tercero), actor=self.actor)
         self.assertErrorCon(ctx, MSG_INASISTENCIA)
@@ -458,8 +464,11 @@ class IniciarPlantillaApiTests(_BaseMalla, APITestCase):
         for b in resp.data:
             self.assertTrue(b['hora_inicio'])
             self.assertTrue(b['hora_termino'])
+        # El trabajador también lo lee: elige turnos al avisar una inasistencia.
         self.client.force_authenticate(self._trabajador())
-        self.assertEqual(self.client.get('/api/bloques/').status_code, 403)
+        self.assertEqual(self.client.get('/api/bloques/').status_code, 200)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get('/api/bloques/').status_code, 401)
 
 
 class ListarMallasFiltroApiTests(_BaseMalla, APITestCase):
@@ -520,3 +529,221 @@ class ListarMallasFiltroApiTests(_BaseMalla, APITestCase):
         resp = self.client.get(f'{self.URL}{malla.id_malla}/', {'desde': _dia(5).isoformat()})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data['id_malla'], malla.id_malla)
+
+
+class AvisosEnMallaApiTests(_BaseMalla, APITestCase):
+    """Avisos por turno: advertencia de pendientes en candidatos y marca en la malla."""
+
+    def setUp(self):
+        self._preparar()
+        self.encargado = Usuario.objects.create_user(
+            'encargado-avisos@test.cl', _rut_valido(), 'Ana', 'Planificadora', 'clave-segura-123',
+            id_rol=Rol.objects.get(pk=Roles.PLANIFICADOR),
+        )
+        self.client.force_authenticate(self.encargado)
+        self.malla = self._malla(_dia(0))
+
+    def _candidatos(self, turno):
+        resp = self.client.get(f'/api/turnos/{turno.pk}/candidatos/')
+        self.assertEqual(resp.status_code, 200)
+        return {c['id_usuario']: c for c in resp.data}
+
+    def test_pendiente_no_bloquea_pero_aparece_como_advertencia(self):
+        turno = self._turno(self.malla, self.segundo)
+        con_pendiente = self._trabajador()
+        self._inasistencia(con_pendiente, _dia(0), estado=NotificacionInasistencia.PENDIENTE,
+                           bloques=[self.segundo])
+        sin_aviso = self._trabajador()
+
+        por_id = self._candidatos(turno)
+        self.assertTrue(por_id[con_pendiente.pk]['asignable'])
+        self.assertEqual(por_id[con_pendiente.pk]['motivos'], [])
+        self.assertEqual(por_id[con_pendiente.pk]['advertencias'],
+                         ['Tiene un aviso pendiente para este turno.'])
+        self.assertEqual(por_id[sin_aviso.pk]['advertencias'], [])
+
+    def test_pendiente_de_otro_turno_no_genera_advertencia(self):
+        turno = self._turno(self.malla, self.primero)
+        t = self._trabajador()
+        self._inasistencia(t, _dia(0), estado=NotificacionInasistencia.PENDIENTE, bloques=[self.segundo])
+        self.assertEqual(self._candidatos(turno)[t.pk]['advertencias'], [])
+
+    def test_pendiente_de_todo_el_dia_advierte_en_cualquier_turno(self):
+        turno = self._turno(self.malla, self.tercero)
+        t = self._trabajador()
+        self._inasistencia(t, _dia(0), estado=NotificacionInasistencia.PENDIENTE)
+        self.assertEqual(len(self._candidatos(turno)[t.pk]['advertencias']), 1)
+
+    def test_aprobado_aparece_como_no_asignable(self):
+        turno = self._turno(self.malla, self.primero)
+        t = self._trabajador()
+        self._inasistencia(t, _dia(0), bloques=[self.primero])
+        candidato = self._candidatos(turno)[t.pk]
+        self.assertFalse(candidato['asignable'])
+        self.assertTrue(any(MSG_INASISTENCIA in m for m in candidato['motivos']))
+
+    def test_malla_marca_asignados_con_aviso_aprobado_para_su_turno(self):
+        primero = self._turno(self.malla, self.primero)
+        segundo = self._turno(self.malla, self.segundo)
+        con_aviso = self._trabajador()
+        otro = self._trabajador()
+        pendiente = self._trabajador()
+        # Asignados antes de aprobarse el aviso (por eso sin pasar por el validador).
+        self._asignacion(segundo, con_aviso)
+        self._asignacion(primero, otro)
+        self._asignacion(segundo, pendiente)
+        self._inasistencia(con_aviso, _dia(0), bloques=[self.segundo])
+        self._inasistencia(otro, _dia(0), bloques=[self.segundo])  # aviso de otro turno
+        self._inasistencia(pendiente, _dia(0), estado=NotificacionInasistencia.PENDIENTE)
+
+        resp = self.client.get(f'/api/mallas/{self.malla.pk}/')
+        self.assertEqual(resp.status_code, 200)
+        marcas = {
+            a['id_usuario']: a['aviso_aprobado']
+            for t in resp.data['turnos'] for a in t['asignaciones']
+        }
+        self.assertEqual(marcas, {con_aviso.pk: True, otro.pk: False, pendiente.pk: False})
+
+    def test_malla_marca_aviso_de_todo_el_dia(self):
+        tercero = self._turno(self.malla, self.tercero)
+        t = self._trabajador()
+        self._asignacion(tercero, t)
+        self._inasistencia(t, _dia(0), _dia(2))
+        resp = self.client.get(f'/api/mallas/{self.malla.pk}/')
+        self.assertTrue(resp.data['turnos'][0]['asignaciones'][0]['aviso_aprobado'])
+        # Un aviso que empieza al día siguiente no marca la noche de hoy.
+        otra = self._malla(_dia(5))
+        t2 = self._trabajador()
+        self._asignacion(self._turno(otra, self.tercero), t2)
+        self._inasistencia(t2, _dia(6))
+        resp = self.client.get(f'/api/mallas/{otra.pk}/')
+        self.assertFalse(resp.data['turnos'][0]['asignaciones'][0]['aviso_aprobado'])
+
+
+class AvisoPendienteEnMallaApiTests(_BaseMalla, APITestCase):
+    """Marca de aviso PENDIENTE en la malla (ámbar); el aprobado tiene prioridad."""
+
+    def setUp(self):
+        self._preparar()
+        self.encargado = Usuario.objects.create_user(
+            'encargado-pendientes@test.cl', _rut_valido(), 'Ana', 'Planificadora', 'clave-segura-123',
+            id_rol=Rol.objects.get(pk=Roles.PLANIFICADOR),
+        )
+        self.client.force_authenticate(self.encargado)
+        self.malla = self._malla(_dia(0))
+        self.t_primero = self._turno(self.malla, self.primero)
+        self.t_segundo = self._turno(self.malla, self.segundo)
+        self.t_tercero = self._turno(self.malla, self.tercero)
+
+    def _marcas(self):
+        resp = self.client.get(f'/api/mallas/{self.malla.pk}/')
+        self.assertEqual(resp.status_code, 200)
+        return {
+            a['id_usuario']: (a['aviso_aprobado'], a['aviso_pendiente'])
+            for t in resp.data['turnos'] for a in t['asignaciones']
+        }
+
+    def _pendiente(self, usuario, bloques=(), inicio=None):
+        return self._inasistencia(usuario, inicio or _dia(0), estado=NotificacionInasistencia.PENDIENTE,
+                                  bloques=bloques)
+
+    def test_pendiente_marca_solo_la_asignacion_del_turno_cubierto(self):
+        cubierto, otro_turno, sin_aviso = self._trabajador(), self._trabajador(), self._trabajador()
+        self._asignacion(self.t_segundo, cubierto)
+        self._asignacion(self.t_primero, otro_turno)
+        self._asignacion(self.t_primero, sin_aviso)
+        self._pendiente(cubierto, [self.segundo])
+        self._pendiente(otro_turno, [self.segundo])  # pendiente de otro turno: no marca
+
+        self.assertEqual(self._marcas(), {
+            cubierto.pk: (False, True),
+            otro_turno.pk: (False, False),
+            sin_aviso.pk: (False, False),
+        })
+
+    def test_pendiente_de_todo_el_dia_marca_cualquier_turno_pero_no_la_noche_anterior(self):
+        t = self._trabajador()
+        self._asignacion(self.t_tercero, t)
+        self._pendiente(t)
+        self.assertEqual(self._marcas()[t.pk], (False, True))
+
+        # Un pendiente que empieza el día siguiente no marca la noche de hoy.
+        t2 = self._trabajador()
+        self._asignacion(self.t_tercero, t2)
+        self._pendiente(t2, inicio=_dia(1))
+        self.assertEqual(self._marcas()[t2.pk], (False, False))
+
+    def test_aprobado_tiene_prioridad_sobre_pendiente(self):
+        t = self._trabajador()
+        self._asignacion(self.t_segundo, t)
+        self._pendiente(t, [self.segundo])
+        self._inasistencia(t, _dia(0), bloques=[self.segundo])  # aprobado, mismo turno
+        self.assertEqual(self._marcas()[t.pk], (True, False))
+
+    def test_al_aprobar_o_rechazar_la_marca_pendiente_desaparece(self):
+        por_aprobar, por_rechazar = self._trabajador(), self._trabajador()
+        self._asignacion(self.t_primero, por_aprobar)
+        self._asignacion(self.t_primero, por_rechazar)
+        aviso_a = self._pendiente(por_aprobar, [self.primero])
+        aviso_r = self._pendiente(por_rechazar)
+        marcas = self._marcas()
+        self.assertEqual(marcas[por_aprobar.pk], (False, True))
+        self.assertEqual(marcas[por_rechazar.pk], (False, True))
+
+        for aviso, estado in ((aviso_a, 'aprobado'), (aviso_r, 'rechazado')):
+            resp = self.client.patch(f'/api/inasistencias/{aviso.pk}/estado/', {'estado': estado}, format='json')
+            self.assertEqual(resp.status_code, 200)
+
+        marcas = self._marcas()
+        self.assertEqual(marcas[por_aprobar.pk], (True, False))
+        self.assertEqual(marcas[por_rechazar.pk], (False, False))
+
+    def _consultas_malla(self):
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.client.get(f'/api/mallas/{self.malla.pk}/')
+        self.assertEqual(resp.status_code, 200)
+        return len(ctx.captured_queries)
+
+    def test_numero_de_consultas_no_aumenta_con_avisos_pendientes(self):
+        trabajadores = [self._trabajador() for _ in range(4)]
+        for t, turno in zip(trabajadores, (self.t_primero, self.t_segundo, self.t_tercero, self.t_primero)):
+            self._asignacion(turno, t)
+        # Base: ya hay avisos aprobados (la consulta y su prefetch se ejecutan).
+        self._inasistencia(trabajadores[0], _dia(0), bloques=[self.primero])
+        base = self._consultas_malla()
+
+        # Pendientes en varios turnos y de todo el día: mismas consultas.
+        self._pendiente(trabajadores[1], [self.segundo])
+        self._pendiente(trabajadores[2])
+        self._pendiente(trabajadores[3], [self.primero, self.tercero])
+        self.assertEqual(self._consultas_malla(), base)
+
+        # Más avisos (aprobados y pendientes) tampoco suman consultas.
+        for t in trabajadores:
+            self._pendiente(t, [self.tercero])
+            self._inasistencia(t, _dia(0), bloques=[self.segundo])
+        self.assertEqual(self._consultas_malla(), base)
+
+    def test_marca_coincide_con_avisos_que_cubren(self):
+        """La cobertura por malla aplica la misma regla que avisos_que_cubren."""
+        casos = [
+            ((), _dia(0), None),
+            ((self.primero,), _dia(0), None),
+            ((self.segundo, self.tercero), _dia(0), None),
+            ((self.tercero,), _dia(1), None),       # empieza mañana
+            ((), _dia(-2), _dia(0)),                 # rango que termina hoy
+            ((self.primero,), _dia(-1), None),       # solo ayer
+        ]
+        coberturas = None
+        for bloques, inicio, fin in casos:
+            t = self._trabajador()
+            self._inasistencia(t, inicio, fin, estado=NotificacionInasistencia.PENDIENTE, bloques=bloques)
+            coberturas = coberturas_por_estado(_dia(0), [NotificacionInasistencia.PENDIENTE])
+            for bloque in (self.primero, self.segundo, self.tercero):
+                with self.subTest(bloques=bloques, inicio=inicio, bloque=bloque.orden_secuencia):
+                    esperado = avisos_que_cubren(
+                        _dia(0), bloque, [NotificacionInasistencia.PENDIENTE], t,
+                    ).exists()
+                    self.assertEqual(
+                        cubre(coberturas[NotificacionInasistencia.PENDIENTE], t.pk, bloque.pk), esperado,
+                    )

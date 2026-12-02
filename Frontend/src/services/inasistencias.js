@@ -22,12 +22,13 @@ const inasistenciasService = {
     return response.data;
   },
 
-  crear: async ({ motivo, fecha_inicio, fecha_fin, id_turno, adjunto }) => {
+  // bloques: id_bloque de los turnos que falta; vacío = todo el día.
+  crear: async ({ motivo, fecha_inicio, fecha_fin, bloques = [], adjunto }) => {
     const form = new FormData();
     form.append('motivo', motivo);
     form.append('fecha_inicio', fecha_inicio);
     if (fecha_fin) form.append('fecha_fin', fecha_fin);
-    if (id_turno) form.append('id_turno', id_turno);
+    bloques.forEach((id) => form.append('bloques', id));
     if (adjunto) form.append('url_adjunto', adjunto);
 
     const response = await http.post(MIS_AVISOS_URL, form, {

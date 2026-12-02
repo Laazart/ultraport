@@ -274,3 +274,106 @@
   opacity: 0.35;
   cursor: not-allowed;
 }
+
+/* Turnos del aviso */
+.ina-turnos {
+  border: 1px solid #1E3349;
+  border-radius: 8px;
+  padding: 10px 12px 4px;
+  margin: 0 0 14px;
+}
+
+.ina-turnos legend {
+  float: none;
+  width: auto;
+  padding: 0 6px;
+  margin: 0;
+}
+
+.ina-turnos-opciones {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ina-turno-opcion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #C7D1DE;
+  cursor: pointer;
+}
+
+.ina-turno-opcion input { accent-color: #F2A63D; }
+
+.ina-ayuda {
+  font-size: 12px;
+  color: #7E90A8;
+  margin: 0 0 6px;
+}
+
+.ina-ayuda i { color: #F2A63D; margin-right: 4px; }
+
+.ina-turnos-aviso {
+  font-size: 12px;
+  color: #A9B6C6;
+  margin: 4px 0;
+}
+
+/* Conflictos al aprobar */
+.ina-conflictos {
+  border: 1px solid #6B4A1F;
+  background: rgba(242, 166, 61, 0.08);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: #E9EEF5;
+}
+
+.ina-conflictos-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.ina-conflictos-cabecera i { color: #F2A63D; }
+
+.ina-conflictos-cerrar {
+  background: transparent;
+  border: none;
+  color: #A9B6C6;
+  cursor: pointer;
+}
+
+.ina-conflictos-lista {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ina-conflictos-lista li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ina-badge-malla-publicada {
+  color: #6FCF97;
+  border-color: #2F6B4A;
+  background: rgba(111, 207, 151, 0.08);
+}
+
+.ina-badge-malla-borrador {
+  color: #F2A63D;
+  border-color: #6B4A1F;
+  background: rgba(242, 166, 61, 0.08);
+}

@@ -196,6 +196,32 @@ class ReporteInasistenciasTests(_BaseReportes):
         return NotificacionInasistencia.objects.create(
             id_usuario=usuario, motivo=motivo, fecha_inicio=inicio, fecha_fin=fin, estado=estado)
 
+    def test_xlsx_muestra_los_turnos_del_aviso(self):
+        aviso = self._aviso(self.trabajador, 'Por turnos', date(2026, 11, 15))
+        aviso.bloques.set(BloqueTurno.objects.filter(orden_secuencia__in=[3, 1]))
+        resp = self._get(self.encargado, self.URL_XLSX, **self.RANGO)
+        encabezado = _encabezado_xlsx(resp)
+        self.assertIn('Turnos', encabezado)
+        self.assertNotIn('Turno', encabezado)
+        hoja = load_workbook(BytesIO(resp.content)).active
+        filas = {
+            fila[encabezado.index('Motivo')]: fila[encabezado.index('Turnos')]
+            for fila in hoja.iter_rows(min_row=5, values_only=True) if fila[0]
+        }
+        self.assertEqual(filas['Por turnos'], '1°, 3°')
+        self.assertEqual(filas['Dentro del rango'], 'Todo el día')
+
+    def test_pdf_muestra_los_turnos_del_aviso(self):
+        aviso = self._aviso(self.trabajador, 'Por turnos', date(2026, 11, 15))
+        aviso.bloques.set(BloqueTurno.objects.filter(orden_secuencia=2))
+        with _sin_compresion():
+            resp = self._get(self.encargado, self.URL_PDF, **self.RANGO)
+        self.assertEqual(resp.status_code, 200)
+        # Helvetica/WinAnsi: í = í y ° = ° en el contenido del PDF.
+        self.assertIn(b'(Turnos)', resp.content)
+        self.assertIn(rb'(Todo el d\355a)', resp.content)
+        self.assertIn(rb'(2\260)', resp.content)
+
     def test_pdf_responde_200_con_content_type_pdf(self):
         resp = self._get(self.encargado, self.URL_PDF, **self.RANGO)
         self.assertEqual(resp.status_code, 200)

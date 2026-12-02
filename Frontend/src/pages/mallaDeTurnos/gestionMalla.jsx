@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import authService from '../../services/auth';
 import TextoRol from '../../components/TextoRol';
 import horarioService from '../../services/horario';
@@ -9,6 +9,9 @@ import '../home/home.css';
 import './gestionMalla.css';
 
 const RUTA_HOME = '/home';
+const RUTA_AVISOS = '/notificaciones';
+// Roles que revisan avisos de inasistencia (Administrador y Encargado de Planificación).
+const ROLES_GESTION_AVISOS = [1, 2];
 const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 const TURNO_POR_DEFECTO = 1;
 // La franja de "Mallas existentes" muestra desde N días antes de hoy en adelante.
@@ -387,6 +390,7 @@ const GestionMalla = () => {
   };
 
   const publicada = malla?.estado === 'publicada';
+  const puedeRevisarAvisos = ROLES_GESTION_AVISOS.includes(usuario?.id_rol);
   const editable = Boolean(malla) && !cargando;
 
   const bloques = malla
@@ -695,8 +699,45 @@ const GestionMalla = () => {
                                   {turno.asignaciones.map((a) => {
                                     const enMovimiento = moviendo?.id === a.id_asignacion;
                                     return [
-                                      <tr key={a.id_asignacion}>
-                                        <td className="gm-nombre">{a.usuario_nombre}</td>
+                                      <tr
+                                        key={a.id_asignacion}
+                                        className={
+                                          a.aviso_aprobado
+                                            ? 'gm-fila-aviso'
+                                            : a.aviso_pendiente
+                                              ? 'gm-fila-aviso-pendiente'
+                                              : undefined
+                                        }
+                                      >
+                                        <td className="gm-nombre">
+                                          {a.usuario_nombre}
+                                          {a.aviso_aprobado && (
+                                            <span
+                                              className="gm-aviso-tag"
+                                              title="Tiene un aviso de inasistencia aprobado para este turno: reemplázalo."
+                                            >
+                                              <i className="bi bi-calendar-x"></i> Aviso de inasistencia aprobado
+                                            </span>
+                                          )}
+                                          {!a.aviso_aprobado && a.aviso_pendiente && (
+                                            <span
+                                              className="gm-aviso-tag gm-aviso-tag-pendiente"
+                                              title="Tiene un aviso de inasistencia para este turno que aún no se revisa."
+                                            >
+                                              <i className="bi bi-hourglass-split"></i> Aviso de inasistencia
+                                              pendiente de revisión
+                                              {puedeRevisarAvisos && (
+                                                <Link
+                                                  to={RUTA_AVISOS}
+                                                  className="gm-aviso-link"
+                                                  onClick={(e) => e.stopPropagation()}
+                                                >
+                                                  Revisar aviso
+                                                </Link>
+                                              )}
+                                            </span>
+                                          )}
+                                        </td>
                                         <td className="gm-mono">{a.rut ?? '—'}</td>
                                         <td>{a.correo ?? '—'}</td>
                                         <td>{a.contrato ?? '—'}</td>
@@ -854,6 +895,11 @@ const GestionMalla = () => {
                                 <div className="gm-candidato-horas">
                                   <i className="bi bi-clock"></i> {c.horas_semana} h esta semana
                                 </div>
+                                {c.advertencias?.map((texto) => (
+                                  <div key={texto} className="gm-candidato-advertencia">
+                                    <i className="bi bi-exclamation-triangle"></i> {texto}
+                                  </div>
+                                ))}
                               </div>
                               <BotonCargando
                                 className="gm-btn gm-btn-primario"

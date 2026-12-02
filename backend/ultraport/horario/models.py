@@ -21,7 +21,11 @@ class NotificacionInasistencia(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, db_column='id_usuario',
         related_name='notificaciones_inasistencia',
     )
-    id_turno = models.IntegerField(null=True, blank=True, db_column='id_turno')
+    # Turnos del aviso; sin ninguno = todo el día (así quedan los avisos antiguos).
+    bloques = models.ManyToManyField(
+        'BloqueTurno', blank=True, related_name='avisos_inasistencia',
+        db_table='notificacion_inasistencia_bloque',
+    )
     motivo = models.CharField(max_length=255)
     fecha_inicio = models.DateField()
     fecha_fin = models.DateField(null=True, blank=True)
@@ -38,6 +42,16 @@ class NotificacionInasistencia(models.Model):
 
     def __str__(self):
         return f'#{self.id_notificacion} {self.id_usuario} ({self.estado})'
+
+    @property
+    def todo_el_dia(self):
+        return not self.bloques.all()
+
+    @property
+    def fecha_hasta(self):
+        return self.fecha_fin or self.fecha_inicio
+
+
 ESTADOS_ACTIVOS = ['borrador', 'confirmado']
 
 

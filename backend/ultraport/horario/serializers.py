@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import NotificacionInasistencia, BloqueTurno, Malla, Turno, Asignacion, ESTADOS_ACTIVOS
+from .reglas import coberturas_por_estado, cubre
 
 from usuarios.models import Usuario
 
@@ -8,13 +9,35 @@ TAMANO_MAX_ADJUNTO = 5 * 1024 * 1024
 MENSAJE_ADJUNTO_OBLIGATORIO = 'Debes adjuntar un respaldo (JPG, PNG o PDF).'
 
 
+def horario_de(bloque):
+    """'08:00 – 15:30' (+1 día si cruza medianoche)."""
+    texto = f'{bloque.hora_inicio:%H:%M} – {bloque.hora_termino:%H:%M}'
+    return f'{texto} (+1 día)' if bloque.es_nocturno else texto
+
+
+def nombre_turno(bloque):
+    return f'{bloque.orden_secuencia}° turno'
+
+
+def texto_turnos_aviso(aviso):
+    """'1°, 3°' o 'Todo el día' (aviso sin turnos)."""
+    ordenes = sorted(b.orden_secuencia for b in aviso.bloques.all())
+    return ', '.join(f'{o}°' for o in ordenes) if ordenes else 'Todo el día'
+
+
 class NotificacionInasistenciaSerializer(serializers.ModelSerializer):
     usuario = serializers.SerializerMethodField()
+    # Escritura: id_bloque de los turnos que falta. Vacío = todo el día.
+    bloques = serializers.PrimaryKeyRelatedField(
+        many=True, queryset=BloqueTurno.objects.all(), required=False,
+    )
+    turnos = serializers.SerializerMethodField()
+    todo_el_dia = serializers.SerializerMethodField()
 
     class Meta:
         model = NotificacionInasistencia
         fields = [
-            'id_notificacion', 'id_usuario', 'usuario', 'id_turno', 'motivo',
+            'id_notificacion', 'id_usuario', 'usuario', 'bloques', 'turnos', 'todo_el_dia', 'motivo',
             'fecha_inicio', 'fecha_fin', 'url_adjunto', 'estado', 'fecha_registro',
         ]
         read_only_fields = ['id_notificacion', 'id_usuario', 'estado', 'fecha_registro']
@@ -38,6 +61,21 @@ class NotificacionInasistenciaSerializer(serializers.ModelSerializer):
             'rut': u.rut, 'nombres': u.nombres, 'apellidos': u.apellidos,
             'correo': u.correo, 'telefono': u.telefono,
         }
+
+    def get_turnos(self, obj):
+        bloques = sorted(obj.bloques.all(), key=lambda b: b.orden_secuencia)
+        return [
+            {
+                'id_bloque': b.pk,
+                'orden_secuencia': b.orden_secuencia,
+                'nombre': nombre_turno(b),
+                'horario': horario_de(b),
+            }
+            for b in bloques
+        ]
+
+    def get_todo_el_dia(self, obj):
+        return obj.todo_el_dia
 
     def validate_motivo(self, value):
         if not value.strip():
@@ -78,6 +116,10 @@ class AsignacionSerializer(serializers.ModelSerializer):
     contrato = serializers.SerializerMethodField()
     maquina = serializers.SerializerMethodField()
     especialidad = serializers.SerializerMethodField()
+    # El trabajador tiene un aviso de inasistencia aprobado para este turno.
+    aviso_aprobado = serializers.SerializerMethodField()
+    # Tiene un aviso pendiente para este turno (y ninguno aprobado: prevalece aprobado).
+    aviso_pendiente = serializers.SerializerMethodField()
 
     class Meta:
         model = Asignacion
@@ -85,9 +127,18 @@ class AsignacionSerializer(serializers.ModelSerializer):
             'id_asignacion', 'id_turno', 'id_usuario', 'usuario_nombre',
             'rut', 'correo', 'telefono', 'contrato',
             'maquina', 'especialidad',
-            'estado', 'asignado_automaticamente',
+            'estado', 'asignado_automaticamente', 'aviso_aprobado', 'aviso_pendiente',
         ]
         read_only_fields = ['estado', 'asignado_automaticamente']
+
+    def get_aviso_aprobado(self, obj):
+        return obj.id_usuario_id in self.context.get('con_aviso_aprobado', ())
+
+    def get_aviso_pendiente(self, obj):
+        return (
+            obj.id_usuario_id in self.context.get('con_aviso_pendiente', ())
+            and not self.get_aviso_aprobado(obj)
+        )
 
     def get_usuario_nombre(self, obj):
         u = obj.id_usuario
@@ -116,6 +167,16 @@ class AsignacionSerializer(serializers.ModelSerializer):
         especialidades = [l.especialidades for l in licencias if l.especialidades]
         return ', '.join(especialidades) or None
 
+CLAVE_AVISOS_POR_MALLA = '_avisos_por_malla'
+
+
+def coberturas_de_malla(malla):
+    """{estado: cobertura} de avisos aprobados y pendientes del día: una consulta por malla."""
+    return coberturas_por_estado(
+        malla.fecha, [NotificacionInasistencia.APROBADO, NotificacionInasistencia.PENDIENTE],
+    )
+
+
 class TurnoSerializer(serializers.ModelSerializer):
     bloque = BloqueTurnoSerializer(source='id_bloque', read_only=True)
     puesto = serializers.CharField(source='id_puesto.nombre_puesto', read_only=True)
@@ -130,9 +191,26 @@ class TurnoSerializer(serializers.ModelSerializer):
             'bloque', 'asignaciones',
         ]
 
+    def _coberturas(self, obj):
+        """Avisos aprobados y pendientes del día de la malla (MallaSerializer los
+        precalcula; si el turno se serializa solo, se calculan aquí una vez por malla)."""
+        cache = self.context.setdefault(CLAVE_AVISOS_POR_MALLA, {})
+        if obj.id_malla_id not in cache:
+            cache[obj.id_malla_id] = coberturas_de_malla(obj.id_malla)
+        return cache[obj.id_malla_id]
+
     def get_asignaciones(self, obj):
         activas = obj.asignaciones.filter(estado__in=ESTADOS_ACTIVOS)
-        return AsignacionSerializer(activas, many=True).data
+        coberturas = self._coberturas(obj)
+
+        def con(estado):
+            return {a.id_usuario_id for a in activas if cubre(coberturas[estado], a.id_usuario_id, obj.id_bloque_id)}
+
+        contexto = {
+            'con_aviso_aprobado': con(NotificacionInasistencia.APROBADO),
+            'con_aviso_pendiente': con(NotificacionInasistencia.PENDIENTE),
+        }
+        return AsignacionSerializer(activas, many=True, context=contexto).data
 class RequerimientoTurnoSerializer(serializers.ModelSerializer):
     class Meta:
         model = Turno
@@ -141,6 +219,14 @@ class RequerimientoTurnoSerializer(serializers.ModelSerializer):
 
 class MallaSerializer(serializers.ModelSerializer):
     turnos = TurnoSerializer(many=True, read_only=True)
+
+    def to_representation(self, instance):
+        # Avisos aprobados y pendientes del día, una vez por malla, para marcar
+        # a los asignados sin consultas extra por asignación.
+        cache = self.context.setdefault(CLAVE_AVISOS_POR_MALLA, {})
+        if instance.pk not in cache:
+            cache[instance.pk] = coberturas_de_malla(instance)
+        return super().to_representation(instance)
 
     class Meta:
         model = Malla

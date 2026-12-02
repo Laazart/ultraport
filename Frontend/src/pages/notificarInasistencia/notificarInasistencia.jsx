@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import authService from '../../services/auth';
 import TextoRol from '../../components/TextoRol';
 import inasistenciasService from '../../services/inasistencias';
+import horarioService from '../../services/horario';
 import { mensajeError } from '../../services/api';
 import BotonCargando from '../../components/BotonCargando';
 import ModalConfirmacion from '../../components/ModalConfirmacion';
@@ -19,7 +20,7 @@ const ESTADOS = [
   { valor: 'rechazado', etiqueta: 'Rechazado' },
 ];
 
-const FORM_INICIAL = { motivo: '', fecha_inicio: '', fecha_fin: '', adjunto: null };
+const FORM_INICIAL = { motivo: '', fecha_inicio: '', fecha_fin: '', bloques: [], adjunto: null };
 
 // Cambios de estado que piden confirmación (RF-13).
 const CONFIRMACIONES = {
@@ -37,6 +38,17 @@ const rangoFechas = (n) =>
   n.fecha_fin && n.fecha_fin !== n.fecha_inicio
     ? `${formatearFecha(n.fecha_inicio)} al ${formatearFecha(n.fecha_fin)}`
     : formatearFecha(n.fecha_inicio);
+
+const hhmm = (hora) => (hora ? hora.slice(0, 5) : '');
+
+const horarioBloque = (b) =>
+  `${hhmm(b.hora_inicio)} – ${hhmm(b.hora_termino)}${b.hora_termino <= b.hora_inicio ? ' (+1 día)' : ''}`;
+
+// "1°, 3°" o "Todo el día" (aviso sin turnos, como los antiguos).
+const textoTurnos = (a) =>
+  a.todo_el_dia || !a.turnos?.length
+    ? 'Todo el día'
+    : a.turnos.map((t) => `${t.orden_secuencia}°`).join(', ');
 
 const BadgeEstado = ({ estado }) => (
   <span className={`ina-badge ina-badge-${estado}`}>
@@ -60,6 +72,21 @@ const VistaTrabajador = () => {
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
+  const [bloques, setBloques] = useState([]);
+  const [errorBloques, setErrorBloques] = useState('');
+
+  useEffect(() => {
+    horarioService
+      .listarBloques()
+      .then(setBloques)
+      .catch(() => setErrorBloques('No se pudieron cargar los turnos; el aviso se enviará por todo el día.'));
+  }, []);
+
+  const toggleBloque = (id) =>
+    setForm((f) => ({
+      ...f,
+      bloques: f.bloques.includes(id) ? f.bloques.filter((b) => b !== id) : [...f.bloques, id],
+    }));
 
   const cargar = useCallback(async () => {
     try {
@@ -157,6 +184,38 @@ const VistaTrabajador = () => {
           </div>
         </div>
 
+        <fieldset className="ina-turnos">
+          <legend className="ina-label">Turnos que no trabajarás</legend>
+          {bloques.length > 0 ? (
+            <div className="ina-turnos-opciones">
+              {bloques.map((b) => (
+                <label key={b.id_bloque} className="ina-turno-opcion">
+                  <input
+                    type="checkbox"
+                    checked={form.bloques.includes(b.id_bloque)}
+                    onChange={() => toggleBloque(b.id_bloque)}
+                    disabled={enviando}
+                  />
+                  <span>
+                    <strong>{b.orden_secuencia}° turno</strong> · {horarioBloque(b)}
+                  </span>
+                </label>
+              ))}
+            </div>
+          ) : (
+            !errorBloques && <p className="ina-muted">Cargando turnos...</p>
+          )}
+          {errorBloques && <p className="ina-muted">{errorBloques}</p>}
+          <p className="ina-ayuda">
+            <i className="bi bi-info-circle"></i> Si no marcas ninguno, el aviso es por todo el día.
+          </p>
+          <p className="ina-ayuda">
+            <i className="bi bi-moon"></i> El 3° turno pertenece al día en que empieza (23:00). Si
+            tampoco puedes trabajar el turno nocturno de la noche anterior, incluye ese día y marca
+            el 3° turno.
+          </p>
+        </fieldset>
+
         <label className="ina-label" htmlFor="adjunto">Respaldo * (JPG, PNG o PDF, máx. 5 MB)</label>
         <input
           key={inputKey}
@@ -187,6 +246,10 @@ const VistaTrabajador = () => {
                   <span className="ina-fechas">{rangoFechas(a)}</span>
                   <BadgeEstado estado={a.estado} />
                 </div>
+                <div className="ina-turnos-aviso">
+                  <i className="bi bi-clock"></i> {a.todo_el_dia ? '' : 'Turnos: '}
+                  {textoTurnos(a)}
+                </div>
                 <div className="ina-motivo">{a.motivo}</div>
                 <div className="ina-item-pie">
                   <span>Enviado {formatearFecha(a.fecha_registro)}</span>
@@ -201,7 +264,50 @@ const VistaTrabajador = () => {
   );
 };
 
-const VistaEncargado = () => {
+// Turnos en que el trabajador ya estaba asignado al aprobar su aviso.
+const PanelConflictos = ({ resultado, puedePlanificar, onCerrar }) => {
+  const { aviso, conflictos } = resultado;
+  return (
+    <div className="ina-conflictos" role="alert">
+      <div className="ina-conflictos-cabecera">
+        <strong>
+          <i className="bi bi-exclamation-triangle"></i> {aviso.usuario.nombres} {aviso.usuario.apellidos}{' '}
+          ya está asignado en {conflictos.length} turno(s) que cubre el aviso aprobado
+        </strong>
+        <button type="button" className="ina-conflictos-cerrar" onClick={onCerrar} aria-label="Cerrar">
+          <i className="bi bi-x-lg"></i>
+        </button>
+      </div>
+      <p className="ina-muted">
+        La aprobación quedó registrada. Reemplázalo en la malla para cubrir esos turnos.
+      </p>
+      <ul className="ina-conflictos-lista">
+        {conflictos.map((c) => {
+          const texto = `${formatearFecha(c.fecha)} · ${c.turno} (${c.horario}) · ${c.area ? `${c.area} · ` : ''}${c.puesto}`;
+          return (
+            <li key={c.id_asignacion}>
+              <span className={`ina-badge ina-badge-malla-${c.estado_malla}`}>
+                {c.estado_malla === 'publicada' ? 'Publicada' : 'Borrador'}
+              </span>
+              {puedePlanificar ? (
+                <Link to={`/malla/gestion?fecha=${c.fecha}&turno=${c.orden_turno}`} className="ina-link">
+                  {texto} <i className="bi bi-box-arrow-up-right"></i>
+                </Link>
+              ) : (
+                <span>{texto}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {!puedePlanificar && (
+        <p className="ina-muted">Pide al encargado de planificación que haga el reemplazo.</p>
+      )}
+    </div>
+  );
+};
+
+const VistaEncargado = ({ puedePlanificar }) => {
   const [filtro, setFiltro] = useState('pendiente');
   const [avisos, setAvisos] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -209,6 +315,8 @@ const VistaEncargado = () => {
   // Cambio pendiente de confirmar: { aviso, estado } o null.
   const [porConfirmar, setPorConfirmar] = useState(null);
   const [error, setError] = useState('');
+  // Último aviso aprobado con conflictos: { aviso, conflictos } o null.
+  const [conflictos, setConflictos] = useState(null);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -230,8 +338,13 @@ const VistaEncargado = () => {
     if (estado === aviso.estado) return;
     setActualizando({ id: aviso.id_notificacion, estado });
     setError('');
+    setConflictos(null);
     try {
-      const actualizado = await inasistenciasService.cambiarEstado(aviso.id_notificacion, estado);
+      const { conflictos: lista = [], ...actualizado } = await inasistenciasService.cambiarEstado(
+        aviso.id_notificacion,
+        estado,
+      );
+      if (lista.length > 0) setConflictos({ aviso: actualizado, conflictos: lista });
       setAvisos((lista) =>
         lista
           .map((a) => (a.id_notificacion === actualizado.id_notificacion ? actualizado : a))
@@ -265,7 +378,7 @@ const VistaEncargado = () => {
         variante={confirmacion?.variante}
         titulo={
           porConfirmar &&
-          `¿${confirmacion.verbo} el aviso de ${porConfirmar.aviso.usuario.nombres} ${porConfirmar.aviso.usuario.apellidos} del ${rangoFechas(porConfirmar.aviso)}?`
+          `¿${confirmacion.verbo} el aviso de ${porConfirmar.aviso.usuario.nombres} ${porConfirmar.aviso.usuario.apellidos} del ${rangoFechas(porConfirmar.aviso)} (${textoTurnos(porConfirmar.aviso).toLowerCase()})?`
         }
         mensaje={porConfirmar && `Motivo: ${porConfirmar.aviso.motivo}`}
         textoConfirmar="Confirmar"
@@ -288,6 +401,13 @@ const VistaEncargado = () => {
       </div>
 
       {error && <div className="alert alert-danger p-2">{error}</div>}
+      {conflictos && (
+        <PanelConflictos
+          resultado={conflictos}
+          puedePlanificar={puedePlanificar}
+          onCerrar={() => setConflictos(null)}
+        />
+      )}
 
       {cargando ? (
         <p className="ina-muted">Cargando...</p>
@@ -300,6 +420,7 @@ const VistaEncargado = () => {
               <tr>
                 <th>Trabajador</th>
                 <th>Fechas</th>
+                <th>Turnos</th>
                 <th>Motivo</th>
                 <th>Respaldo</th>
                 <th>Enviado</th>
@@ -320,6 +441,7 @@ const VistaEncargado = () => {
                     )}
                   </td>
                   <td className="ina-nowrap">{rangoFechas(a)}</td>
+                  <td className="ina-nowrap">{textoTurnos(a)}</td>
                   <td className="ina-motivo">{a.motivo}</td>
                   <td><LinkAdjunto url={a.url_adjunto} /></td>
                   <td className="ina-nowrap">{formatearFecha(a.fecha_registro)}</td>
@@ -430,7 +552,12 @@ const NotificarInasistencia = () => {
         </p>
       </div>
 
-      {usuario && (esEncargado ? <VistaEncargado /> : <VistaTrabajador />)}
+      {usuario &&
+        (esEncargado ? (
+          <VistaEncargado puedePlanificar={usuario.id_rol === ROLES.PLANIFICADOR} />
+        ) : (
+          <VistaTrabajador />
+        ))}
     </div>
   );
 };
