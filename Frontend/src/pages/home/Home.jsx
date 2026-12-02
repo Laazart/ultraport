@@ -67,6 +67,14 @@ const MODULOS = [
     ruta: '/horario',
     rolesPermitidos: [ROLES.ADMINISTRADOR, ROLES.PLANIFICADOR, ROLES.TRABAJADOR],
   },
+  {
+    id: 'auditoria',
+    icon: 'bi-shield-check',
+    titulo: 'Auditoría',
+    desc: 'Quién hizo qué y cuándo',
+    ruta: '/auditoria',
+    rolesPermitidos: [ROLES.ADMINISTRADOR, ROLES.PLANIFICADOR],
+  },
 ];
 
 const Home = () => {

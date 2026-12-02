@@ -13,6 +13,8 @@ class Permisos:
     REPORTES_EXPORTACION = 'reportes.exportar'
     # RUT y correo de otros trabajadores en los reportes exportados.
     VER_DATOS_PERSONALES = 'reportes.datos_personales'
+    # Registro de auditoría (quién hizo qué y cuándo).
+    VER_AUDITORIA = 'auditoria.ver'
 
 
 PERMISOS_POR_ROL = {
@@ -22,6 +24,7 @@ PERMISOS_POR_ROL = {
         Permisos.VER_HORARIO,
         Permisos.REPORTES_EXPORTACION,
         Permisos.VER_DATOS_PERSONALES,
+        Permisos.VER_AUDITORIA,
     },
     Roles.PLANIFICADOR: {
         Permisos.USUARIOS_GESTIONAR,
@@ -30,6 +33,7 @@ PERMISOS_POR_ROL = {
         Permisos.VER_HORARIO,
         Permisos.REPORTES_EXPORTACION,
         Permisos.VER_DATOS_PERSONALES,
+        Permisos.VER_AUDITORIA,
     },
     Roles.TRABAJADOR: {
         Permisos.NOTIFICAR_INASISTENCIA,
