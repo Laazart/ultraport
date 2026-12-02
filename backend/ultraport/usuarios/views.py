@@ -15,7 +15,7 @@ from .models import Usuario, Rol, Contrato, Puesto, TipoLicencia, Maquinaria, Us
 from django.utils import timezone
 from django.db.models import Q, Value
 from django.db.models.functions import Concat
-from rest_framework.pagination import PageNumberPagination
+from ultraport.paginacion import PaginacionConTotales
 from .serializers import (
     PuestoSerializer, TipoLicenciaSerializer, MaquinariaSerializer,
     UsuarioPuestoSerializer, UsuarioLicenciaSerializer, UsuarioMaquinariaSerializer,
@@ -82,15 +82,9 @@ class RestablecerPasswordView(APIView):
         restablecer_password(registro, serializer.validated_data['password'])
         return Response({'mensaje': 'Contraseña actualizada.'}, status=status.HTTP_200_OK)
 
-class PaginacionUsuarios(PageNumberPagination):
+class PaginacionUsuarios(PaginacionConTotales):
     """20 usuarios por página (?page=N). Agrega total de páginas y página actual."""
     page_size = 20
-
-    def get_paginated_response(self, data):
-        response = super().get_paginated_response(data)
-        response.data['total_paginas'] = self.page.paginator.num_pages
-        response.data['pagina'] = self.page.number
-        return response
 
 
 class UsuarioViewSet(viewsets.ModelViewSet):

@@ -8,6 +8,7 @@ urlpatterns = [
     path('api/', include('usuarios.urls')),
     path('api/', include('horario.urls')),
     path('api/', include('horario.urls_horario')),
+    path('api/', include('auditoria.urls')),
 ]
 
 if settings.DEBUG:

@@ -1,7 +1,7 @@
 import json
 import shutil
 import tempfile
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -449,3 +449,123 @@ class AuditoriaUsuariosTests(APITestCase):
         self.assertTrue(serializer.is_valid(), serializer.errors)
         with self.assertRaises(NotImplementedError):
             serializer.save()
+
+
+# --- API de lectura ---
+
+URL_AUDITORIA = '/api/auditoria/'
+
+
+def _local(dia, hora, minuto=0):
+    return timezone.make_aware(datetime(dia.year, dia.month, dia.day, hora, minuto))
+
+
+class AuditoriaApiTests(APITestCase):
+    def setUp(self):
+        self.admin = crear_usuario('admin@test.cl', '11111111-1', rol=Roles.ADMINISTRADOR)
+        self.encargado = crear_usuario('enc@test.cl', '22222222-2', rol=Roles.PLANIFICADOR)
+        self.trabajador = crear_usuario('trab@test.cl', '33333333-3')
+        self.client.force_authenticate(self.encargado)
+
+        self.dia1, self.dia2, self.dia3 = date(2026, 11, 10), date(2026, 11, 11), date(2026, 11, 12)
+        # 23:30 hora de Chile ya es el día siguiente en UTC: prueba que el rango usa hora local.
+        self.r1 = self._registro(self.encargado, Acciones.MALLA_PUBLICAR, Entidades.MALLA, 5, _local(self.dia1, 23, 30))
+        self.r2 = self._registro(self.encargado, Acciones.ASIGNACION_MOVER, Entidades.ASIGNACION, 7, _local(self.dia2, 0, 15))
+        self.r3 = self._registro(self.admin, Acciones.ASIGNACION_ASIGNAR, Entidades.ASIGNACION, 8, _local(self.dia2, 12))
+        self.r4 = self._registro(self.trabajador, Acciones.INASISTENCIA_CREAR, Entidades.INASISTENCIA, 3, _local(self.dia3, 9))
+
+    def _registro(self, actor, accion, entidad, id_entidad, fecha):
+        registro = registrar(actor, accion, entidad, id_entidad, {'n': id_entidad})
+        RegistroAuditoria.objects.filter(pk=registro.pk).update(fecha=fecha)
+        return registro
+
+    def _ids(self, **params):
+        resp = self.client.get(URL_AUDITORIA, params)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return [r['id_registro'] for r in resp.data['results']]
+
+    # --- Listado ---
+
+    def test_lista_del_mas_reciente_al_mas_antiguo_con_actor_y_etiquetas(self):
+        resp = self.client.get(URL_AUDITORIA)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([r['id_registro'] for r in resp.data['results']],
+                         [self.r4.pk, self.r3.pk, self.r2.pk, self.r1.pk])
+        primero = resp.data['results'][-1]
+        self.assertEqual(primero['accion'], Acciones.MALLA_PUBLICAR)
+        self.assertEqual(primero['accion_etiqueta'], 'Publicar malla')
+        self.assertEqual(primero['entidad_etiqueta'], 'Malla')
+        self.assertEqual(primero['actor'], {
+            'id': self.encargado.pk, 'nombre': 'Juan Pérez', 'rol': 'Encargado de Planificacion'})
+        self.assertEqual(primero['detalle'], {'n': 5})
+
+    def test_paginacion_de_50_con_metadatos(self):
+        for i in range(52):
+            registrar(self.admin, Acciones.MALLA_INICIAR, Entidades.MALLA, 100 + i, {})
+        resp = self.client.get(URL_AUDITORIA)
+        self.assertEqual(resp.data['count'], 56)
+        self.assertEqual(len(resp.data['results']), 50)
+        self.assertEqual(resp.data['total_paginas'], 2)
+        self.assertEqual(resp.data['pagina'], 1)
+        resp = self.client.get(URL_AUDITORIA, {'page': 2})
+        self.assertEqual(len(resp.data['results']), 6)
+        self.assertEqual(resp.data['pagina'], 2)
+
+    # --- Filtros ---
+
+    def test_rango_de_fechas_inclusivo_en_hora_local(self):
+        self.assertEqual(self._ids(desde=self.dia1, hasta=self.dia1), [self.r1.pk])
+        self.assertEqual(self._ids(desde=self.dia2, hasta=self.dia2), [self.r3.pk, self.r2.pk])
+        self.assertEqual(self._ids(desde=self.dia2), [self.r4.pk, self.r3.pk, self.r2.pk])
+        self.assertEqual(self._ids(hasta=self.dia2), [self.r3.pk, self.r2.pk, self.r1.pk])
+
+    def test_filtro_por_actor(self):
+        self.assertEqual(self._ids(actor=self.encargado.pk), [self.r2.pk, self.r1.pk])
+        self.assertEqual(self._ids(actor=self.trabajador.pk), [self.r4.pk])
+
+    def test_filtro_por_accion_exacta_y_por_prefijo(self):
+        self.assertEqual(self._ids(accion=Acciones.ASIGNACION_MOVER), [self.r2.pk])
+        self.assertEqual(self._ids(accion='asignacion'), [self.r3.pk, self.r2.pk])
+
+    def test_filtro_por_entidad_e_id(self):
+        self.assertEqual(self._ids(entidad='asignacion', id_entidad=8), [self.r3.pk])
+
+    def test_filtros_combinados(self):
+        self.assertEqual(self._ids(actor=self.encargado.pk, accion='asignacion', desde=self.dia2), [self.r2.pk])
+        self.assertEqual(self._ids(actor=self.admin.pk, desde=self.dia3), [])
+
+    def test_filtros_invalidos_responden_400(self):
+        casos = {
+            'fecha mal formada': {'desde': '10-11-2026'},
+            'rango invertido': {'desde': self.dia3, 'hasta': self.dia1},
+            'actor no numérico': {'actor': 'abc'},
+            'acción desconocida': {'accion': 'borrar.todo'},
+            'entidad desconocida': {'entidad': 'contrato'},
+        }
+        for caso, params in casos.items():
+            with self.subTest(caso=caso):
+                self.assertEqual(self.client.get(URL_AUDITORIA, params).status_code, 400)
+
+    # --- Permisos ---
+
+    def test_permisos(self):
+        for usuario, esperado in ((self.admin, 200), (self.encargado, 200), (self.trabajador, 403)):
+            with self.subTest(rol=usuario.id_rol_id):
+                self.client.force_authenticate(usuario)
+                self.assertEqual(self.client.get(URL_AUDITORIA).status_code, esperado)
+                self.assertEqual(self.client.get(f'{URL_AUDITORIA}acciones/').status_code, esperado)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(URL_AUDITORIA).status_code, 401)
+
+    def test_es_solo_lectura(self):
+        for metodo in ('post', 'put', 'patch', 'delete'):
+            with self.subTest(metodo=metodo):
+                self.assertEqual(getattr(self.client, metodo)(URL_AUDITORIA, {}, format='json').status_code, 405)
+        self.assertEqual(RegistroAuditoria.objects.count(), 4)
+
+    def test_catalogo_de_acciones(self):
+        resp = self.client.get(f'{URL_AUDITORIA}acciones/')
+        valores = [a['valor'] for a in resp.data['acciones']]
+        self.assertIn(Acciones.INASISTENCIA_CREAR, valores)
+        self.assertEqual(len(valores), len(set(valores)))
+        self.assertIn({'valor': 'malla', 'etiqueta': 'Malla'}, resp.data['entidades'])

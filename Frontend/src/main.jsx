@@ -15,6 +15,7 @@ import SolicitarRecuperacion from './pages/login/SolicitarRecuperacion';
 import RestablecerPassword from './pages/login/RestablecerPassword';
 import GestionMalla from './pages/mallaDeTurnos/gestionMalla';
 import VisualizacionHorario from './pages/visualizacionHorario/visualizacionHorario';
+import Auditoria from './pages/auditoria/Auditoria';
 
 import 'bootstrap/dist/css/bootstrap.min.css'
 import 'bootstrap-icons/font/bootstrap-icons.css'
@@ -38,6 +39,7 @@ createRoot(document.getElementById('root')).render(
         <Route path="/usuarios/editar/:id" element={<FormularioUsuario />} />
         <Route path="/malla/gestion" element={<GestionMalla />} />
         <Route path="/horario" element={<VisualizacionHorario />} />
+        <Route path="/auditoria" element={<Auditoria />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,
