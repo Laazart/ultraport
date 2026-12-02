@@ -7,6 +7,18 @@ class FiltroFechaSerializer(serializers.Serializer):
     fecha = serializers.DateField(required=False)
 
 
+class RangoFechasSerializer(serializers.Serializer):
+    """Filtros opcionales ?desde=&hasta= (AAAA-MM-DD, ambos inclusive)."""
+    desde = serializers.DateField(required=False)
+    hasta = serializers.DateField(required=False)
+
+    def validate(self, attrs):
+        desde, hasta = attrs.get('desde'), attrs.get('hasta')
+        if desde and hasta and desde > hasta:
+            raise serializers.ValidationError('La fecha "desde" no puede ser posterior a "hasta".')
+        return attrs
+
+
 class TrabajadorHorarioSerializer(serializers.Serializer):
     codigo = serializers.CharField()
     nombre = serializers.CharField()

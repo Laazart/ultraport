@@ -13,9 +13,19 @@ const getAuthHeaders = () => {
 };
 
 const horarioService = {
-  listarMallas: async () => {
-    const response = await http.get(`${API_URL}mallas/`, getAuthHeaders());
+  // Filtros opcionales { desde, hasta } (AAAA-MM-DD, inclusive). Sin filtros: todas.
+  listarMallas: async ({ desde, hasta } = {}) => {
+    const params = {};
+    if (desde) params.desde = desde;
+    if (hasta) params.hasta = hasta;
+    const response = await http.get(`${API_URL}mallas/`, { ...getAuthHeaders(), params });
     return response.data;
+  },
+
+  // Malla de una fecha concreta, o null si no existe.
+  buscarMallaPorFecha: async (fecha) => {
+    const lista = await horarioService.listarMallas({ desde: fecha, hasta: fecha });
+    return lista[0] ?? null;
   },
 
   // Solo lectura: mallas publicadas exportables (no requiere permiso de planificar).
@@ -93,7 +103,7 @@ const horarioService = {
   iniciarDesdePlantilla: async (fecha) => {
     const body = fecha ? { fecha } : {};
     const response = await http.post(`${API_URL}mallas/iniciar-plantilla/`, body, getAuthHeaders());
-    return response.data;
+    return { malla: response.data, creada: response.status === 201 };
   },
 
 descargarArchivo: async (url, params, nombre) => {

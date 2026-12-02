@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import authService from '../../services/auth';
 import TextoRol from '../../components/TextoRol';
@@ -11,6 +11,9 @@ import './gestionMalla.css';
 const RUTA_HOME = '/home';
 const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 const TURNO_POR_DEFECTO = 1;
+// La franja de "Mallas existentes" muestra desde N días antes de hoy en adelante.
+const DIAS_ATRAS_FRANJA = 2;
+const DIAS_SEMANA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
 const ETIQUETAS_ESTADO = {
   borrador: 'Borrador',
@@ -31,6 +34,27 @@ const formatearFecha = (iso) => {
   const [a, m, d] = iso.split('-');
   return `${d}-${m}-${a}`;
 };
+
+const aIso = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const desdeIso = (iso) => {
+  const [a, m, d] = iso.split('-').map(Number);
+  return new Date(a, m - 1, d);
+};
+
+// Fecha local (no UTC) para que "hoy" no se corra de día en la tarde-noche.
+const hoyIso = () => aIso(new Date());
+
+const sumarDias = (iso, n) => {
+  const d = desdeIso(iso);
+  d.setDate(d.getDate() + n);
+  return aIso(d);
+};
+
+const diaSemana = (iso) => DIAS_SEMANA[desdeIso(iso).getDay()];
+
+const ordenarPorFecha = (lista) => [...lista].sort((a, b) => a.fecha.localeCompare(b.fecha));
 
 const hhmm = (hora) => (hora ? hora.slice(0, 5) : '');
 
@@ -113,6 +137,15 @@ const GestionMalla = () => {
   const [cargandoCandidatos, setCargandoCandidatos] = useState(false);
   // Asignación que se está moviendo: { id, destino }.
   const [moviendo, setMoviendo] = useState(null);
+  // "Ver otra fecha": fecha elegida y resultado de la búsqueda.
+  const [fechaBuscada, setFechaBuscada] = useState('');
+  const [sinMallaBuscada, setSinMallaBuscada] = useState(false);
+  const [buscandoFecha, setBuscandoFecha] = useState(false);
+  // Franja con scroll: si se puede desplazar hacia cada lado.
+  const [desplazable, setDesplazable] = useState({ izq: false, der: false });
+  const franjaRef = useRef(null);
+  const hoy = hoyIso();
+  const inicioFranja = sumarDias(hoy, -DIAS_ATRAS_FRANJA);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -161,7 +194,7 @@ const GestionMalla = () => {
   // ?fecha=YYYY-MM-DD&turno=N (p. ej. desde Visualización de horario) abre la
   // malla de esa fecha en ese turno o, si no existe, deja fecha y turno listos
   // para iniciar la planificación.
-  const abrirDesdeEnlace = useEffectEvent((lista) => {
+  const abrirDesdeEnlace = useEffectEvent(async (lista) => {
     const fechaEnlace = searchParams.get('fecha');
     const turnoEnlace = leerTurno(searchParams.get('turno'));
     if (turnoEnlace) setTurnoNuevo(turnoEnlace);
@@ -170,7 +203,16 @@ const GestionMalla = () => {
       setAviso('La fecha indicada en el enlace no es válida (AAAA-MM-DD).');
       return;
     }
-    const encontrada = lista.find((m) => m.fecha === fechaEnlace);
+    let encontrada = lista.find((m) => m.fecha === fechaEnlace);
+    if (!encontrada && fechaEnlace < inicioFranja) {
+      // Fuera de la franja: se consulta solo esa fecha.
+      try {
+        encontrada = await horarioService.buscarMallaPorFecha(fechaEnlace);
+      } catch (err) {
+        setError(mensajeError(err));
+        return;
+      }
+    }
     if (encontrada) {
       seleccionarMalla(encontrada.id_malla, turnoEnlace);
     } else {
@@ -187,10 +229,11 @@ const GestionMalla = () => {
     }
     setUsuario(currentUser);
     horarioService
-      .listarMallas()
+      .listarMallas({ desde: sumarDias(hoyIso(), -DIAS_ATRAS_FRANJA) })
       .then((lista) => {
-        setMallas(lista);
-        abrirDesdeEnlace(lista);
+        const ordenada = ordenarPorFecha(lista);
+        setMallas(ordenada);
+        abrirDesdeEnlace(ordenada);
       })
       .catch((err) => setError(mensajeError(err, 'No se pudieron cargar las mallas.')))
       .finally(() => setCargandoMallas(false));
@@ -228,11 +271,19 @@ const GestionMalla = () => {
   const handleIniciarPlantilla = () =>
     ejecutar(async () => {
       const yaListada = fecha ? mallas.find((m) => m.fecha === fecha) : null;
-      const resultado = yaListada
-        ? await horarioService.obtenerMalla(yaListada.id_malla)
-        : await horarioService.iniciarDesdePlantilla(fecha);
-      const existia = Boolean(yaListada) || mallas.some((m) => m.id_malla === resultado.id_malla);
-      if (!existia) setMallas((prev) => [resultado, ...prev]);
+      let resultado;
+      let existia = true;
+      if (yaListada) {
+        resultado = await horarioService.obtenerMalla(yaListada.id_malla);
+      } else {
+        const { malla: m, creada } = await horarioService.iniciarDesdePlantilla(fecha);
+        resultado = m;
+        existia = !creada;
+      }
+      // Solo entra a la franja si cae dentro de su ventana y no estaba ya.
+      if (resultado.fecha >= inicioFranja && !mallas.some((m) => m.id_malla === resultado.id_malla)) {
+        setMallas((prev) => ordenarPorFecha([...prev, resultado]));
+      }
       abrirMalla(resultado, turnoNuevo);
       if (existia) {
         setAviso(`Ya existía una malla para el ${formatearFecha(resultado.fecha)}; se abrió en el ${turnoNuevo}° turno.`);
@@ -271,6 +322,64 @@ const GestionMalla = () => {
     setTurnoSeleccionado(turno);
     recargarCandidatos(turno.id_turno);
   };
+
+  // "Ver otra fecha": abre la malla de esa fecha (esté o no en la franja).
+  const handleVerFecha = async (valor) => {
+    setFechaBuscada(valor);
+    setSinMallaBuscada(false);
+    if (!FECHA_ISO.test(valor)) return;
+    const enFranja = mallas.find((m) => m.fecha === valor);
+    if (enFranja) {
+      seleccionarMalla(enFranja.id_malla);
+      return;
+    }
+    setBuscandoFecha(true);
+    try {
+      const encontrada = await horarioService.buscarMallaPorFecha(valor);
+      if (encontrada) seleccionarMalla(encontrada.id_malla);
+      else setSinMallaBuscada(true);
+    } catch (err) {
+      setError(mensajeError(err));
+    } finally {
+      setBuscandoFecha(false);
+    }
+  };
+
+  const actualizarDesplazable = () => {
+    const el = franjaRef.current;
+    if (!el) return;
+    const izq = el.scrollLeft > 1;
+    const der = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    setDesplazable((prev) => (prev.izq === izq && prev.der === der ? prev : { izq, der }));
+  };
+
+  const desplazarFranja = (sentido) => {
+    const el = franjaRef.current;
+    if (el) el.scrollBy({ left: sentido * el.clientWidth * 0.8, behavior: 'smooth' });
+  };
+
+  // Recalcula las flechas al cambiar el tamaño de la franja o su contenido.
+  useEffect(() => {
+    const el = franjaRef.current;
+    if (!el) return undefined;
+    actualizarDesplazable();
+    const observador = new ResizeObserver(actualizarDesplazable);
+    observador.observe(el);
+    return () => observador.disconnect();
+  }, [mallas.length, cargandoMallas]);
+
+  // Centra en la franja la malla abierta o, si no hay, el día de hoy.
+  const idMallaAbierta = malla?.id_malla;
+  useEffect(() => {
+    const el = franjaRef.current;
+    if (!el) return;
+    const chip =
+      el.querySelector('[data-activa="true"]') ??
+      el.querySelector('[data-hoy="true"]') ??
+      el.querySelector('[data-futura="true"]');
+    if (!chip) return;
+    el.scrollTo({ left: chip.offsetLeft - el.clientWidth / 2 + chip.offsetWidth / 2 });
+  }, [idMallaAbierta, mallas.length, cargandoMallas]);
 
   const handleLogout = async () => {
     await authService.logout();
@@ -401,24 +510,83 @@ const GestionMalla = () => {
             <i className="bi bi-list-ul"></i> Mallas existentes
           </div>
 
+          <div className="gm-franja-cabecera">
+            <span className="gm-muted">
+              Desde el {formatearFecha(inicioFranja)} en adelante
+            </span>
+            <label className="gm-ver-fecha">
+              <span>Ver otra fecha</span>
+              <input
+                type="date"
+                className="gm-input"
+                aria-label="Ver malla de otra fecha"
+                value={fechaBuscada}
+                onChange={(e) => handleVerFecha(e.target.value)}
+                disabled={cargando || buscandoFecha}
+              />
+              {buscandoFecha && <span className="gm-spinner"></span>}
+            </label>
+          </div>
+          {sinMallaBuscada && (
+            <p className="gm-muted gm-sin-malla">
+              <i className="bi bi-calendar-x"></i> No hay malla para esa fecha.
+            </p>
+          )}
+
           {cargandoMallas ? (
             <div className="gm-cargando">
               <span className="gm-spinner"></span> Cargando mallas...
             </div>
           ) : mallas.length === 0 ? (
-            <p className="gm-muted">Aún no hay mallas creadas.</p>
+            <p className="gm-muted">No hay mallas desde el {formatearFecha(inicioFranja)} en adelante.</p>
           ) : (
-            <div className="gm-lista-mallas">
-              {mallas.map((m) => (
-                <button
-                  key={m.id_malla}
-                  className={`gm-malla-item ${malla?.id_malla === m.id_malla ? 'activa' : ''}`}
-                  onClick={() => seleccionarMalla(m.id_malla)}
-                >
-                  <span>{formatearFecha(m.fecha)}</span>
-                  <EstadoBadge estado={m.estado} />
-                </button>
-              ))}
+            <div className="gm-franja">
+              <button
+                type="button"
+                className="gm-franja-flecha"
+                aria-label="Mallas anteriores"
+                onClick={() => desplazarFranja(-1)}
+                disabled={!desplazable.izq}
+                hidden={!desplazable.izq && !desplazable.der}
+              >
+                ‹
+              </button>
+              <div className="gm-franja-scroll" ref={franjaRef} onScroll={actualizarDesplazable}>
+                {mallas.map((m) => {
+                  const activa = malla?.id_malla === m.id_malla;
+                  const esHoy = m.fecha === hoy;
+                  return (
+                    <button
+                      key={m.id_malla}
+                      type="button"
+                      className={`gm-chip ${activa ? 'activa' : ''} ${esHoy ? 'hoy' : ''} ${m.fecha < hoy ? 'pasada' : ''}`}
+                      aria-pressed={activa}
+                      data-activa={activa}
+                      data-hoy={esHoy}
+                      data-futura={m.fecha > hoy}
+                      onClick={() => {
+                        setFechaBuscada('');
+                        setSinMallaBuscada(false);
+                        seleccionarMalla(m.id_malla);
+                      }}
+                    >
+                      <span className="gm-chip-dia">{esHoy ? 'Hoy' : diaSemana(m.fecha)}</span>
+                      <span className="gm-chip-fecha">{formatearFecha(m.fecha)}</span>
+                      <EstadoBadge estado={m.estado} />
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                className="gm-franja-flecha"
+                aria-label="Mallas siguientes"
+                onClick={() => desplazarFranja(1)}
+                disabled={!desplazable.der}
+                hidden={!desplazable.izq && !desplazable.der}
+              >
+                ›
+              </button>
             </div>
           )}
         </section>

@@ -460,3 +460,63 @@ class IniciarPlantillaApiTests(_BaseMalla, APITestCase):
             self.assertTrue(b['hora_termino'])
         self.client.force_authenticate(self._trabajador())
         self.assertEqual(self.client.get('/api/bloques/').status_code, 403)
+
+
+class ListarMallasFiltroApiTests(_BaseMalla, APITestCase):
+    """Listado de mallas con filtros opcionales ?desde=&hasta=."""
+
+    URL = '/api/mallas/'
+
+    def setUp(self):
+        self._preparar()
+        self.encargado = Usuario.objects.create_user(
+            'encargado-filtro@test.cl', _rut_valido(), 'Ana', 'Planificadora', 'clave-segura-123',
+            id_rol=Rol.objects.get(pk=Roles.PLANIFICADOR),
+        )
+        self.client.force_authenticate(self.encargado)
+        self.fechas = [_dia(n) for n in (0, 2, 4, 6)]
+        for f in self.fechas:
+            self._malla(f)
+
+    def _fechas(self, params=None):
+        resp = self.client.get(self.URL, params or {})
+        self.assertEqual(resp.status_code, 200)
+        return [m['fecha'] for m in resp.data]
+
+    def test_sin_filtros_devuelve_todas(self):
+        iso = [f.isoformat() for f in self.fechas]
+        self.assertEqual(self._fechas(), sorted(iso, reverse=True))
+
+    def test_desde_es_inclusivo(self):
+        self.assertEqual(self._fechas({'desde': _dia(2).isoformat()}),
+                         [_dia(6).isoformat(), _dia(4).isoformat(), _dia(2).isoformat()])
+
+    def test_hasta_es_inclusivo(self):
+        self.assertEqual(self._fechas({'hasta': _dia(2).isoformat()}),
+                         [_dia(2).isoformat(), _dia(0).isoformat()])
+
+    def test_rango_desde_y_hasta(self):
+        self.assertEqual(self._fechas({'desde': _dia(1).isoformat(), 'hasta': _dia(5).isoformat()}),
+                         [_dia(4).isoformat(), _dia(2).isoformat()])
+
+    def test_misma_fecha_en_desde_y_hasta_busca_un_dia(self):
+        self.assertEqual(self._fechas({'desde': _dia(4).isoformat(), 'hasta': _dia(4).isoformat()}),
+                         [_dia(4).isoformat()])
+        self.assertEqual(self._fechas({'desde': _dia(3).isoformat(), 'hasta': _dia(3).isoformat()}), [])
+
+    def test_parametros_vacios_se_ignoran(self):
+        self.assertEqual(len(self._fechas({'desde': '', 'hasta': ''})), len(self.fechas))
+
+    def test_fecha_invalida_responde_400(self):
+        self.assertEqual(self.client.get(self.URL, {'desde': '02-12-2026'}).status_code, 400)
+        self.assertEqual(self.client.get(self.URL, {'hasta': 'mañana'}).status_code, 400)
+
+    def test_desde_posterior_a_hasta_responde_400(self):
+        resp = self.client.get(self.URL, {'desde': _dia(5).isoformat(), 'hasta': _dia(1).isoformat()})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_filtros_no_afectan_el_detalle(self):
+        malla = Malla.objects.get(fecha=_dia(0))
+        resp = self.client.get(f'{self.URL}{malla.id_malla}/', {'desde': _dia(5).isoformat()})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['id_malla'], malla.id_malla)
