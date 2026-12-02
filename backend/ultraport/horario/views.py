@@ -12,7 +12,7 @@ from django.utils import timezone
 from rest_framework.decorators import action
 
 from .reglas import evaluar_candidatos
-from .serializers_horario import FiltroFechaSerializer
+from .serializers_horario import FiltroFechaSerializer, RangoFechasSerializer
 from .serializers import (
     AsignacionSerializer, BloqueTurnoSerializer, IniciarPlanificacionSerializer, MallaSerializer, MoverAsignacionSerializer,
     ReemplazarAsignacionSerializer, TurnoSerializer, CambiarEstadoSerializer, NotificacionInasistenciaSerializer
@@ -79,18 +79,28 @@ class MallaViewSet(viewsets.ReadOnlyModelViewSet):
     permiso_requerido = Permisos.PLANIFICAR_TURNOS
 
     def get_queryset(self):
-        return (
+        qs = (
             Malla.objects
             .prefetch_related('turnos__id_bloque', 'turnos__id_puesto', 'turnos__asignaciones__id_usuario')
             .order_by('-fecha')
         )
+        if self.action == 'list':
+            qs = self._filtrar_rango(qs)
+        return qs
+
+    def _filtrar_rango(self, qs):
+        params = self.request.query_params
+        datos = {k: params[k] for k in ('desde', 'hasta') if params.get(k)}
+        filtro = RangoFechasSerializer(data=datos)
+        filtro.is_valid(raise_exception=True)
+        if 'desde' in filtro.validated_data:
+            qs = qs.filter(fecha__gte=filtro.validated_data['desde'])
+        if 'hasta' in filtro.validated_data:
+            qs = qs.filter(fecha__lte=filtro.validated_data['hasta'])
+        return qs
+
     @action(detail=False, methods=['post'], url_path='iniciar-plantilla')
     def iniciar_plantilla(self, request):
-        """Crea la malla del día con los 3 bloques de la plantilla (201).
-
-        Si ya hay una malla para esa fecha, la devuelve sin crear nada (200),
-        para que el planificador la abra en vez de recibir un error.
-        """
         fecha_str = request.data.get('fecha')
         filtro = FiltroFechaSerializer(data={'fecha': fecha_str} if fecha_str else {})
         filtro.is_valid(raise_exception=True)
@@ -131,7 +141,6 @@ class MallaViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class BloquesView(generics.ListAPIView):
-    """Catálogo de turnos (1°, 2°, 3°) con sus horarios, para elegir al planificar."""
     serializer_class = BloqueTurnoSerializer
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.PLANIFICAR_TURNOS
@@ -204,7 +213,6 @@ class AsignacionViewSet(
 
 
 class MallasPublicadasView(APIView):
-    """Mallas publicadas que se pueden exportar (solo lectura, sin planificar)."""
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.REPORTES_EXPORTACION
 
@@ -217,7 +225,6 @@ class MallasPublicadasView(APIView):
 
 
 class ReporteMallaView(APIView):
-    """RF-19. RUT y correo solo para quien tiene VER_DATOS_PERSONALES."""
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.REPORTES_EXPORTACION
     formato = 'pdf'
@@ -238,7 +245,7 @@ class ReporteMallaView(APIView):
 
 
 class ReporteInasistenciasView(APIView):
-    """RF-20 y RF-21. Incluye datos personales y motivos: solo para gestión."""
+
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.GESTIONAR_INASISTENCIA
     formato = 'pdf'
