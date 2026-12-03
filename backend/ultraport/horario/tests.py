@@ -252,6 +252,7 @@ class AvisosPorTurnoApiTests(APITestCase):
         self.assertEqual(conflictos[0]['orden_turno'], 2)
         self.assertEqual(conflictos[0]['turno'], '2° turno')
         self.assertEqual(conflictos[0]['puesto'], self.puesto.nombre_puesto)
+        self.assertEqual(conflictos[0]['faena'], en_publicada.id_turno.id_faena.nombre)
         self.assertEqual([c['estado_malla'] for c in conflictos], ['publicada', 'borrador'])
         for c in conflictos:
             self.assertNotIn('motivo', c)

@@ -9,7 +9,8 @@ from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from horario.models import Asignacion, BloqueTurno, Malla, NotificacionInasistencia
+from horario.fabricas_test import faena_de, turno_de
+from horario.models import Area, Asignacion, BloqueTurno, Faena, Malla, NotificacionInasistencia, Turno
 from horario.tests_malla import _BaseMalla, _rut_valido
 from usuarios.models import Contrato, Puesto, Rol, TipoLicencia, Usuario
 from usuarios.permissions import Roles
@@ -85,6 +86,7 @@ class AuditoriaMallaYAsignacionesTests(_BaseAuditoria, APITestCase):
         self.assertEqual(resp.status_code, 201)
         registro = self.assertRegistro(Acciones.MALLA_INICIAR, Entidades.MALLA, resp.data['id_malla'])
         self.assertTrue(registro.detalle['plantilla'])
+        self.assertEqual(registro.detalle['origen'], 'plantilla')
         self.assertEqual(registro.detalle['fecha'], self.futura.isoformat())
         self.assertGreater(registro.detalle['turnos'], 0)
 
@@ -581,3 +583,140 @@ class AuditoriaApiTests(APITestCase):
         self.assertIn(Acciones.INASISTENCIA_CREAR, valores)
         self.assertEqual(len(valores), len(set(valores)))
         self.assertIn({'valor': 'malla', 'etiqueta': 'Malla'}, resp.data['entidades'])
+
+
+class AuditoriaFaenasTests(_BaseAuditoria, APITestCase):
+    """Detalle de cada acción de faenas y puestos (también en mallas publicadas)."""
+
+    def setUp(self):
+        self._preparar_api()
+        self.malla = self._malla(self.futura, publicada=True)
+        self.area, _ = Area.objects.get_or_create(nombre_area='Patio auditoría')
+
+    def _faena(self, nombre='Terminal 1', **extra):
+        return faena_de(self.malla, self.segundo, nombre, **extra)
+
+    def test_iniciar_copiando_registra_origen(self):
+        anterior = self._malla(self.futura - timedelta(days=1))
+        turno_de(anterior, self.primero, self.puesto, faena=faena_de(anterior, self.primero, 'Buque'))
+        nueva = self.futura + timedelta(days=1)
+        resp = self.client.post('/api/mallas/iniciar-plantilla/', {'fecha': nueva.isoformat()}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        registro = self.assertRegistro(Acciones.MALLA_INICIAR, Entidades.MALLA, resp.data['id_malla'])
+        self.assertEqual(registro.detalle['origen'], 'copia')
+        self.assertEqual(registro.detalle['malla_origen'], anterior.pk)
+        self.assertEqual(registro.detalle['turnos'], 1)
+
+    def test_crear_faena(self):
+        resp = self.client.post('/api/faenas/', {
+            'id_malla': self.malla.pk, 'id_bloque': self.segundo.pk,
+            'nombre': '  Buque   María ', 'id_area': self.area.pk,
+        }, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        registro = self.assertRegistro(Acciones.FAENA_CREAR, Entidades.FAENA, resp.data['id_faena'])
+        self.assertEqual(registro.detalle, {
+            'malla': self.malla.pk, 'bloque': self.segundo.pk, 'nombre': 'Buque María', 'area': self.area.pk,
+        })
+
+    def test_crear_faena_repetida_no_registra(self):
+        self._faena('Buque María')
+        resp = self.client.post('/api/faenas/', {
+            'id_malla': self.malla.pk, 'id_bloque': self.segundo.pk, 'nombre': 'BUQUE MARÍA',
+        }, format='json')
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(self._registros().exists())
+
+    def test_editar_faena_registra_antes_y_despues(self):
+        faena = self._faena()
+        resp = self.client.patch(f'/api/faenas/{faena.pk}/', {
+            'nombre': 'Terminal 2', 'id_area': self.area.pk,
+        }, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        registro = self.assertRegistro(Acciones.FAENA_RENOMBRAR, Entidades.FAENA, faena.pk)
+        self.assertEqual(registro.detalle, {
+            'malla': self.malla.pk, 'bloque': self.segundo.pk,
+            'de': {'nombre': 'Terminal 1', 'area': None},
+            'a': {'nombre': 'Terminal 2', 'area': self.area.pk},
+        })
+
+    def test_editar_sin_cambios_no_registra(self):
+        faena = self._faena()
+        resp = self.client.patch(f'/api/faenas/{faena.pk}/', {'nombre': 'Terminal 1'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertFalse(self._registros().exists())
+
+    def test_reordenar_faena(self):
+        self._faena('Primera', orden=1)
+        segunda = self._faena('Segunda', orden=2)
+        resp = self.client.post(f'/api/faenas/{segunda.pk}/mover/', {'sentido': -1}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        registro = self.assertRegistro(Acciones.FAENA_REORDENAR, Entidades.FAENA, segunda.pk)
+        self.assertEqual(registro.detalle, {
+            'malla': self.malla.pk, 'bloque': self.segundo.pk, 'nombre': 'Segunda', 'posicion': 1,
+        })
+
+    def test_eliminar_faena_registra_sus_puestos(self):
+        faena = self._faena(area=self.area)
+        turno_de(self.malla, self.segundo, self.puesto, faena=faena, cupos=3)
+        id_faena = faena.pk
+        resp = self.client.delete(f'/api/faenas/{id_faena}/')
+        self.assertEqual(resp.status_code, 204)
+        registro = self.assertRegistro(Acciones.FAENA_ELIMINAR, Entidades.FAENA, id_faena)
+        self.assertEqual(registro.detalle, {
+            'malla': self.malla.pk, 'bloque': self.segundo.pk, 'nombre': 'Terminal 1', 'area': self.area.pk,
+            'puestos': [{'puesto': self.puesto.pk, 'cupos': 3}],
+        })
+        self.assertFalse(Faena.objects.filter(pk=id_faena).exists())
+
+    def test_eliminar_bloqueado_no_registra(self):
+        faena = self._faena()
+        turno = turno_de(self.malla, self.segundo, self.puesto, faena=faena)
+        Asignacion.objects.create(id_turno=turno, id_usuario=self._trabajador())
+        resp = self.client.delete(f'/api/faenas/{faena.pk}/')
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(self._registros().exists())
+
+    def test_agregar_puesto(self):
+        faena = self._faena()
+        resp = self.client.post('/api/turnos/', {
+            'id_faena': faena.pk, 'id_puesto': self.puesto.pk, 'cupos': 4,
+        }, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        registro = self.assertRegistro(Acciones.TURNO_AGREGAR, Entidades.TURNO, resp.data['id_turno'])
+        self.assertEqual(registro.detalle, {
+            'malla': self.malla.pk, 'bloque': self.segundo.pk, 'faena': faena.pk,
+            'puesto': self.puesto.pk, 'cupos': 4,
+        })
+
+    def test_cambiar_cupos_registra_de_y_a(self):
+        faena = self._faena()
+        turno = turno_de(self.malla, self.segundo, self.puesto, faena=faena, cupos=2)
+        resp = self.client.patch(f'/api/turnos/{turno.pk}/', {'cupos': 5}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        registro = self.assertRegistro(Acciones.TURNO_CUPOS, Entidades.TURNO, turno.pk)
+        self.assertEqual(registro.detalle, {
+            'malla': self.malla.pk, 'bloque': self.segundo.pk, 'faena': faena.pk,
+            'puesto': self.puesto.pk, 'cupos': 5, 'de': 2, 'a': 5,
+        })
+
+    def test_quitar_puesto(self):
+        faena = self._faena()
+        turno = turno_de(self.malla, self.segundo, self.puesto, faena=faena, cupos=2)
+        id_turno = turno.pk
+        resp = self.client.delete(f'/api/turnos/{id_turno}/')
+        self.assertEqual(resp.status_code, 204)
+        registro = self.assertRegistro(Acciones.TURNO_QUITAR, Entidades.TURNO, id_turno)
+        self.assertEqual(registro.detalle, {
+            'malla': self.malla.pk, 'bloque': self.segundo.pk, 'faena': faena.pk,
+            'puesto': self.puesto.pk, 'cupos': 2,
+        })
+        self.assertFalse(Turno.objects.filter(pk=id_turno).exists())
+
+    def test_etiquetas_de_las_acciones_nuevas(self):
+        etiquetas = dict(RegistroAuditoria._meta.get_field('accion').choices)
+        for accion in (
+            Acciones.FAENA_CREAR, Acciones.FAENA_RENOMBRAR, Acciones.FAENA_REORDENAR, Acciones.FAENA_ELIMINAR,
+            Acciones.TURNO_AGREGAR, Acciones.TURNO_CUPOS, Acciones.TURNO_QUITAR,
+        ):
+            self.assertIn(accion, etiquetas)
+        self.assertIn(Entidades.FAENA, dict(RegistroAuditoria._meta.get_field('entidad').choices))

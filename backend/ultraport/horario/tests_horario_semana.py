@@ -144,8 +144,8 @@ class HorarioSemanaTests(APITestCase):
         self.assertEqual((lunes[0]['hora_inicio'], lunes[0]['hora_termino']), ('06:00', '11:00'))
         self.assertEqual(lunes[0]['fecha_termino'], LUNES.isoformat())
         self.assertEqual(
-            (lunes[0]['area'], lunes[0]['funcion'], lunes[0]['maquina']),
-            ('Naves y Embarcaciones', 'Capataz', None),
+            (lunes[0]['faena'], lunes[0]['area'], lunes[0]['funcion'], lunes[0]['maquina']),
+            ('Naves y Embarcaciones', 'Naves y Embarcaciones', 'Capataz', None),
         )
         miercoles = data['mi_semana'][2]['turnos'][0]
         self.assertEqual((miercoles['orden'], miercoles['hora_inicio'], miercoles['hora_termino']), (2, '14:00', '22:00'))

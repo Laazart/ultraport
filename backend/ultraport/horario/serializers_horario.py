@@ -52,6 +52,7 @@ class BloqueHorarioSerializer(BloqueBaseSerializer):
 
 
 class MiTurnoSerializer(BloqueBaseSerializer):
+    faena = serializers.CharField()
     area = serializers.CharField()
     funcion = serializers.CharField()
     maquina = serializers.CharField(allow_null=True)

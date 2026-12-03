@@ -83,12 +83,17 @@ const bloqueInicialDe = (m) => {
   return (con ?? m.turnos[0])?.bloque.nombre_bloque ?? 'primer_turno';
 };
 
-// Pestaña (nombre_bloque) del turno N en la malla, o null si no existe.
-const bloquePorOrden = (m, orden) =>
-  m.turnos.find((t) => t.bloque.orden_secuencia === orden)?.bloque.nombre_bloque ?? null;
+// Turnos conocidos: el catálogo (incluye los que aún no tienen puestos) o, si
+// todavía no carga, los que aparecen en la malla.
+const bloquesConocidos = (m, catalogo) =>
+  catalogo.length > 0 ? catalogo : m.turnos.map((t) => t.bloque);
 
-const ordenDeBloque = (m, nombreBloque) =>
-  m.turnos.find((t) => t.bloque.nombre_bloque === nombreBloque)?.bloque.orden_secuencia ?? null;
+// Pestaña (nombre_bloque) del turno N, aunque no tenga puestos; null si no existe.
+const bloquePorOrden = (m, orden, catalogo) =>
+  bloquesConocidos(m, catalogo).find((b) => b.orden_secuencia === orden)?.nombre_bloque ?? null;
+
+const ordenDeBloque = (m, nombreBloque, catalogo) =>
+  bloquesConocidos(m, catalogo).find((b) => b.nombre_bloque === nombreBloque)?.orden_secuencia ?? null;
 
 // ?turno=N válido (entero positivo) o null.
 const leerTurno = (valor) => {
@@ -131,6 +136,9 @@ const GestionMalla = () => {
   // Turno (orden_secuencia) elegido en "Nueva planificación".
   const [turnoNuevo, setTurnoNuevo] = useState(TURNO_POR_DEFECTO);
   const [bloquesCatalogo, setBloquesCatalogo] = useState([]);
+  // Copia del catálogo para abrir un ?turno=N tras una carga asíncrona (sin
+  // depender del render en que se creó la función).
+  const catalogoRef = useRef([]);
   // Catálogos para editar faenas y puestos.
   const [areas, setAreas] = useState([]);
   const [puestos, setPuestos] = useState([]);
@@ -181,7 +189,8 @@ const GestionMalla = () => {
 
   // orden: turno a abrir (1, 2, 3). Sin orden, el primer bloque con cupos libres.
   const abrirMalla = (m, orden = null) => {
-    const bloque = (orden && bloquePorOrden(m, orden)) || bloqueInicialDe(m);
+    const catalogo = catalogoRef.current;
+    const bloque = (orden && bloquePorOrden(m, orden, catalogo)) || bloqueInicialDe(m);
     setMalla(m);
     setAviso('');
     setBloqueActivo(bloque);
@@ -189,7 +198,7 @@ const GestionMalla = () => {
     setCandidatos([]);
     setMoviendo(null);
     setMallas((prev) => prev.map((x) => (x.id_malla === m.id_malla ? { ...x, estado: m.estado } : x)));
-    sincronizarUrl(m.fecha, ordenDeBloque(m, bloque));
+    sincronizarUrl(m.fecha, ordenDeBloque(m, bloque, catalogo));
   };
 
   const cambiarBloque = (b) => {
@@ -237,19 +246,25 @@ const GestionMalla = () => {
       return;
     }
     setUsuario(currentUser);
+    // El enlace ?turno=N se abre con el catálogo ya cargado, para poder abrir
+    // un turno que aún no tiene puestos.
+    const catalogoListo = horarioService
+      .listarBloques()
+      .then((lista) => {
+        catalogoRef.current = lista;
+        setBloquesCatalogo(lista);
+      })
+      .catch((err) => setError(mensajeError(err, 'No se pudieron cargar los turnos.')));
     horarioService
       .listarMallas({ desde: sumarDias(hoyIso(), -DIAS_ATRAS_FRANJA) })
-      .then((lista) => {
+      .then(async (lista) => {
         const ordenada = ordenarPorFecha(lista);
         setMallas(ordenada);
+        await catalogoListo;
         abrirDesdeEnlace(ordenada);
       })
       .catch((err) => setError(mensajeError(err, 'No se pudieron cargar las mallas.')))
       .finally(() => setCargandoMallas(false));
-    horarioService
-      .listarBloques()
-      .then(setBloquesCatalogo)
-      .catch((err) => setError(mensajeError(err, 'No se pudieron cargar los turnos.')));
     Promise.all([
       horarioService.listarAreas(),
       catalogoService.getPuestos(),

@@ -5,6 +5,7 @@ renderizan a PDF (ReportLab) o a Excel (openpyxl), para que ambos formatos
 muestren exactamente lo mismo.
 """
 from io import BytesIO
+from xml.sax.saxutils import escape
 
 from django.db.models import Q
 from django.http import HttpResponse
@@ -74,20 +75,29 @@ def _nombre(usuario):
 
 # ---------------------------------------------------------------- datos
 
+SIN_AREA = 'Sin área'
+
+
+def _area_de(faena):
+    return faena.id_area.nombre_area if faena.id_area else SIN_AREA
+
+
 def _agrupar_turnos(malla, bloque_filtro=None):
+    """{bloque: {faena: [turnos]}}: bloques en secuencia y faenas en el orden de la malla."""
     turnos = (
         malla.turnos
         .select_related('id_bloque', 'id_faena__id_area', 'id_puesto', 'id_maquinaria_req')
         .prefetch_related('asignaciones__id_usuario__id_contrato')
-        .order_by('id_bloque__orden_secuencia', 'id_faena__id_area__nombre_area', 'id_puesto__nombre_puesto')
+        .order_by(
+            'id_bloque__orden_secuencia', 'id_faena__orden', 'id_faena_id', 'id_puesto__nombre_puesto',
+        )
     )
     if bloque_filtro:
         turnos = turnos.filter(id_bloque__nombre_bloque=bloque_filtro)
 
     bloques = {}
     for t in turnos:
-        area = t.id_faena.id_area.nombre_area if t.id_faena.id_area else 'Sin área'
-        bloques.setdefault(t.id_bloque, {}).setdefault(area, []).append(t)
+        bloques.setdefault(t.id_bloque, {}).setdefault(t.id_faena, []).append(t)
     return bloques
 
 
@@ -236,10 +246,11 @@ def pdf_malla(malla, bloque_filtro=None, completo=True):
         Paragraph(f'Estado de la malla: {malla.get_estado_display()}', ESTILO_SUB),
     ]
 
-    for bloque, areas in _agrupar_turnos(malla, bloque_filtro).items():
+    for bloque, faenas in _agrupar_turnos(malla, bloque_filtro).items():
         elementos.append(Paragraph(f'{_etiqueta_bloque(bloque)} · {_horario_bloque(bloque)}', ESTILO_BLOQUE))
-        for area, turnos in areas.items():
-            elementos.append(Paragraph(area.upper(), ESTILO_AREA))
+        for faena, turnos in faenas.items():
+            elementos.append(Paragraph(
+                f'{escape(faena.nombre.upper())} · {escape(_area_de(faena))}', ESTILO_AREA))
             for turno in turnos:
                 asignaciones = _asignaciones_activas(turno)
                 filas = [_fila(_datos_asignacion(turno, a), columnas) for a in asignaciones]
@@ -316,19 +327,21 @@ def _libro_xlsx(titulo_hoja, titulo, subtitulo, columnas, filas):
     return buffer.getvalue()
 
 
-COLUMNAS_XLSX_MALLA_PREFIJO = [('Bloque', 2), ('Horario', 2.5), ('Área', 3), ('Cupos', 1.5)]
+COLUMNAS_XLSX_MALLA_PREFIJO = [
+    ('Bloque', 2), ('Horario', 2.5), ('Faena', 3.5), ('Área', 3), ('Cupos', 1.5),
+]
 
 
 def xlsx_malla(malla, bloque_filtro=None, completo=True):
     columnas_persona = columnas_malla(completo)
     columnas = COLUMNAS_XLSX_MALLA_PREFIJO + columnas_persona
     filas = []
-    for bloque, areas in _agrupar_turnos(malla, bloque_filtro).items():
-        for area, turnos in areas.items():
+    for bloque, faenas in _agrupar_turnos(malla, bloque_filtro).items():
+        for faena, turnos in faenas.items():
             for turno in turnos:
                 asignaciones = _asignaciones_activas(turno)
                 prefijo = [
-                    _etiqueta_bloque(bloque), _horario_bloque(bloque), area,
+                    _etiqueta_bloque(bloque), _horario_bloque(bloque), faena.nombre, _area_de(faena),
                     f'{len(asignaciones)}/{turno.cupos}',
                 ]
                 if not asignaciones:

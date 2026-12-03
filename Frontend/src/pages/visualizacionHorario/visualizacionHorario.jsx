@@ -12,7 +12,6 @@ import './visualizacionHorario.css';
 
 const RUTA_HOME = '/home';
 const RUTA_GESTION = '/malla/gestion';
-const FAENA_GENERAL = 'General';
 const ROL_TRABAJADOR = 3;
 
 const MODOS = [
@@ -44,12 +43,13 @@ const TarjetaMisTurnos = ({ turnos, fecha, esHoy }) => (
       {tituloMisTurnos(turnos.length, fecha, esHoy)}
     </div>
     {turnos.map((turno) => (
-      <div key={`${turno.id_bloque}-${turno.area}-${turno.funcion}`} className="hor-mi-turno-item">
+      <div key={`${turno.id_bloque}-${turno.faena}-${turno.funcion}`} className="hor-mi-turno-item">
         <div className="hor-mi-turno-bloque">
           {turno.orden}° turno · {rangoHorario(turno)}
         </div>
         <div className="hor-mi-turno-detalle">
-          <span><i className="bi bi-geo-alt"></i> {turno.area}</span>
+          <span><i className="bi bi-signpost-2"></i> {turno.faena}</span>
+          {turno.area !== turno.faena && <span><i className="bi bi-geo-alt"></i> {turno.area}</span>}
           <span><i className="bi bi-person-gear"></i> {turno.funcion}</span>
           {turno.maquina && <span><i className="bi bi-truck"></i> {turno.maquina}</span>}
         </div>
@@ -89,20 +89,18 @@ const TablaTrabajadores = ({ trabajadores }) => {
   );
 };
 
-const GrupoArea = ({ area }) => {
-  const mostrarFaenas = area.faenas.some((f) => f.faena !== FAENA_GENERAL);
-  return (
-    <section className="hor-area">
-      <h3 className="hor-area-titulo">{area.area}</h3>
-      {area.faenas.map((f) => (
-        <div key={f.faena} className="hor-faena">
-          {mostrarFaenas && <h4 className="hor-faena-titulo">{f.faena}</h4>}
-          <TablaTrabajadores trabajadores={f.trabajadores} />
-        </div>
-      ))}
-    </section>
-  );
-};
+// Área general y, dentro, cada faena con su nombre real (en el orden de la malla).
+const GrupoArea = ({ area }) => (
+  <section className="hor-area">
+    <h3 className="hor-area-titulo">{area.area}</h3>
+    {area.faenas.map((f) => (
+      <div key={f.faena} className="hor-faena">
+        <h4 className="hor-faena-titulo">{f.faena}</h4>
+        <TablaTrabajadores trabajadores={f.trabajadores} />
+      </div>
+    ))}
+  </section>
+);
 
 const DetalleBloque = ({ bloque, fecha, generadoEn }) => (
   <>

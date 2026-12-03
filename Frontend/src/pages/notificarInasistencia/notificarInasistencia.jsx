@@ -283,7 +283,7 @@ const PanelConflictos = ({ resultado, puedePlanificar, onCerrar }) => {
       </p>
       <ul className="ina-conflictos-lista">
         {conflictos.map((c) => {
-          const texto = `${formatearFecha(c.fecha)} · ${c.turno} (${c.horario}) · ${c.area ? `${c.area} · ` : ''}${c.puesto}`;
+          const texto = `${formatearFecha(c.fecha)} · ${c.turno} (${c.horario}) · ${c.faena ? `${c.faena} · ` : ''}${c.area && c.area !== c.faena ? `${c.area} · ` : ''}${c.puesto}`;
           return (
             <li key={c.id_asignacion}>
               <span className={`ina-badge ina-badge-malla-${c.estado_malla}`}>

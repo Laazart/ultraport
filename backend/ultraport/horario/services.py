@@ -89,9 +89,10 @@ def iniciar_planificacion(fecha, requerimientos, creado_por, plantilla=False):
         turnos.append(Turno(id_malla=malla, id_faena=faena, **req))
     Turno.objects.bulk_create(turnos)
 
-    registrar(creado_por, Acciones.MALLA_INICIAR, Entidades.MALLA, malla.pk, {
-        'fecha': fecha, 'turnos': len(turnos), 'plantilla': plantilla,
-    })
+    detalle = {'fecha': fecha, 'turnos': len(turnos), 'plantilla': plantilla}
+    if plantilla:
+        detalle['origen'] = 'plantilla'
+    registrar(creado_por, Acciones.MALLA_INICIAR, Entidades.MALLA, malla.pk, detalle)
     return malla
 
 
@@ -155,10 +156,14 @@ def _nombre_faena(nombre):
 
 
 def _validar_nombre_unico(id_malla, id_bloque, nombre, excluir=None):
-    repetidas = Faena.objects.filter(id_malla_id=id_malla, id_bloque_id=id_bloque, nombre__iexact=nombre)
-    if excluir is not None:
-        repetidas = repetidas.exclude(pk=excluir)
-    if repetidas.exists():
+    # Se compara en Python: en SQLite LOWER()/iexact solo convierten ASCII y
+    # "BUQUE MARÍA" no chocaría con "Buque María". Son pocas faenas por turno.
+    nombres = (
+        Faena.objects.filter(id_malla_id=id_malla, id_bloque_id=id_bloque)
+        .exclude(pk=excluir)
+        .values_list('nombre', flat=True)
+    )
+    if nombre.casefold() in {n.casefold() for n in nombres}:
         raise ValidationError({'nombre': [f'Ya existe la faena "{nombre}" en este turno de la malla.']})
 
 

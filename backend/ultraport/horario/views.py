@@ -86,6 +86,7 @@ def _conflicto(asignacion):
         'orden_turno': bloque.orden_secuencia,
         'turno': nombre_turno(bloque),
         'horario': horario_de(bloque),
+        'faena': turno.id_faena.nombre,
         'area': turno.id_faena.id_area.nombre_area if turno.id_faena.id_area else None,
         'puesto': turno.id_puesto.nombre_puesto,
         'estado_malla': turno.id_malla.estado,

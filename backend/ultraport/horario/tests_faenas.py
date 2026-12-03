@@ -215,6 +215,17 @@ class ServiciosFaenaTests(_BaseMalla, TestCase):
             self.assertIn('nombre', ctx.exception.detail)
         self.assertEqual(Faena.objects.filter(id_malla=self.malla, id_bloque=self.primero).count(), 1)
 
+    def test_nombre_duplicado_con_tildes_y_otras_mayusculas_se_rechaza(self):
+        # En SQLite LOWER() no convierte letras con tilde: la validación no depende de eso.
+        self._crear('Buque María')
+        for repetido in ('BUQUE MARÍA', 'buque maría'):
+            with self.subTest(repetido=repetido), self.assertRaises(ValidationError):
+                self._crear(repetido)
+        f = self._crear('Ñandú')
+        editar_faena(f, nombre='ÑANDÚ', actor=self.actor)  # su propio nombre: permitido
+        with self.assertRaises(ValidationError):
+            editar_faena(f, nombre='BUQUE MARÍA', actor=self.actor)
+
     def test_mismo_nombre_en_otro_turno_u_otra_malla_se_permite(self):
         self._crear('Terminal 1')
         self._crear('Terminal 1', bloque=self.segundo)

@@ -17,7 +17,7 @@ from usuarios.tests import contrato_de_tipo
 from usuarios.validar_rut import calcular_digito_verificador
 from .models import Area, Asignacion, BloqueTurno, Malla, NotificacionInasistencia, Turno
 from .reportes import CONTENT_TYPE_PDF, CONTENT_TYPE_XLSX
-from .fabricas_test import turno_de
+from .fabricas_test import faena_de, turno_de
 
 FECHA = date(2026, 11, 20)
 _ruts = count(80000000)
@@ -85,6 +85,39 @@ class ReporteMallaTests(_BaseReportes):
 
     def _url(self, formato, pk=None):
         return f'/api/reportes/malla/{pk or self.malla.pk}/{formato}/'
+
+    def _faenas_ordenadas(self):
+        """Dos faenas antes de "Muelle reportes" en el 1° turno: Terminal 1 y Buque Maria (sin área)."""
+        primero = BloqueTurno.objects.get(orden_secuencia=1)
+        puesto = Puesto.objects.create(nombre_puesto='Portalonero reportes')
+        buque = faena_de(self.malla, primero, 'Buque Maria', None, orden=1)
+        terminal = faena_de(
+            self.malla, primero, 'Terminal 1', Area.objects.create(nombre_area='Patio reportes'), orden=0)
+        turno_de(self.malla, primero, puesto, faena=buque)
+        turno_de(self.malla, primero, puesto, faena=terminal)
+
+    def test_xlsx_columnas_faena_y_area_en_orden_de_faenas(self):
+        self._faenas_ordenadas()
+        resp = self._get(self.encargado, self._url('xlsx'))
+        self.assertEqual(_encabezado_xlsx(resp)[:5], ['Bloque', 'Horario', 'Faena', 'Área', 'Cupos'])
+        hoja = load_workbook(BytesIO(resp.content)).active
+        filas = [(f[0], f[2], f[3]) for f in hoja.iter_rows(min_row=5, values_only=True)]
+        primer_bloque = filas[0][0]
+        faenas = list(dict.fromkeys((faena, area) for bloque, faena, area in filas if bloque == primer_bloque))
+        self.assertEqual(faenas, [
+            ('Terminal 1', 'Patio reportes'),
+            ('Buque Maria', 'Sin área'),
+            ('Muelle reportes', 'Muelle reportes'),
+        ])
+
+    def test_pdf_encabezado_por_faena_en_su_orden(self):
+        self._faenas_ordenadas()
+        with _sin_compresion():
+            contenido = self._get(self.encargado, self._url('pdf')).content
+        posiciones = [contenido.find(t) for t in (b'TERMINAL 1', b'BUQUE MARIA', b'MUELLE REPORTES')]
+        self.assertNotIn(-1, posiciones)
+        self.assertEqual(posiciones, sorted(posiciones))
+        self.assertIn(b'Patio reportes', contenido)
 
     def test_pdf_responde_200_con_content_type_pdf(self):
         resp = self._get(self.encargado, self._url('pdf'))

@@ -6,7 +6,6 @@ from usuarios.models import Usuario
 from usuarios.permissions import PERMISOS_POR_ROL, Permisos, Roles
 from .models import ESTADOS_ACTIVOS, Asignacion, BloqueTurno, Malla
 
-FAENA_GENERAL = 'General'
 SIN_AREA = 'Sin área'
 SIN_TURNOS = 'Sin turnos esta semana'
 DIAS_SEMANA = 7
@@ -70,9 +69,10 @@ def _nombre(usuario):
 
 
 def _mi_turno(turno):
-    """Turno propio: horario del bloque + área, función y máquina."""
+    """Turno propio: horario del bloque + faena, área, función y máquina."""
     return {
         **_datos_bloque(turno.id_bloque),
+        'faena': turno.id_faena.nombre,
         'area': _area_de(turno),
         'funcion': turno.id_puesto.nombre_puesto,
         'maquina': _maquina_de(turno),
@@ -84,19 +84,27 @@ def _orden_area(nombre):
 
 
 def _orden_turno(turno):
-    return (turno['orden'], _orden_area(turno['area']))
+    return (turno['orden'], _orden_area(turno['area']), turno['faena'].lower())
 
 
-def _areas(filas_por_area):
+def _areas(faenas_por_area):
+    """Áreas generales (alfabéticas, "Sin área" al final) y, dentro de cada una,
+    sus faenas en el orden de la malla."""
     return [
         {
             'area': area,
-            'faenas': [{
-                'faena': FAENA_GENERAL,
-                'trabajadores': sorted(filas_por_area[area], key=lambda fila: int(fila['codigo'])),
-            }],
+            'faenas': [
+                {
+                    'faena': faena.nombre,
+                    'trabajadores': sorted(filas, key=lambda fila: int(fila['codigo'])),
+                }
+                for faena, filas in sorted(
+                    faenas_por_area[area].values(),
+                    key=lambda par: (par[0].orden, par[0].pk),
+                )
+            ],
         }
-        for area in sorted(filas_por_area, key=_orden_area)
+        for area in sorted(faenas_por_area, key=_orden_area)
     ]
 
 
@@ -118,7 +126,9 @@ def horario_del_dia(fecha, usuario):
             'maquina': _maquina_de(turno),
             'es_mio': trabajador.pk == usuario.pk,
         }
-        filas_por_bloque[turno.id_bloque_id].setdefault(_area_de(turno), []).append(fila)
+        faena = turno.id_faena
+        por_faena = filas_por_bloque[turno.id_bloque_id].setdefault(_area_de(turno), {})
+        por_faena.setdefault(faena.pk, (faena, []))[1].append(fila)
 
         if fila['es_mio'] and es_trabajador:
             mis_turnos.append(_mi_turno(turno))
@@ -136,7 +146,11 @@ def horario_del_dia(fecha, usuario):
             {
                 **_datos_bloque(bloque),
                 'nombre': bloque.nombre_bloque,
-                'total': sum(len(filas) for filas in filas_por_bloque[bloque.id_bloque].values()),
+                'total': sum(
+                    len(filas)
+                    for por_faena in filas_por_bloque[bloque.id_bloque].values()
+                    for _, filas in por_faena.values()
+                ),
                 'areas': _areas(filas_por_bloque[bloque.id_bloque]),
             }
             for bloque in bloques
