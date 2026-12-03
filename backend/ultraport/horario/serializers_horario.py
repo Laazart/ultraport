@@ -33,7 +33,8 @@ class FaenaHorarioSerializer(serializers.Serializer):
 
 
 class AreaHorarioSerializer(serializers.Serializer):
-    area = serializers.CharField()
+    # None: faenas sin área general (se muestran sin encabezado de área).
+    area = serializers.CharField(allow_null=True)
     faenas = FaenaHorarioSerializer(many=True)
 
 
@@ -52,7 +53,8 @@ class BloqueHorarioSerializer(BloqueBaseSerializer):
 
 
 class MiTurnoSerializer(BloqueBaseSerializer):
-    area = serializers.CharField()
+    faena = serializers.CharField()
+    area = serializers.CharField(allow_null=True)
     funcion = serializers.CharField()
     maquina = serializers.CharField(allow_null=True)
 

@@ -14,6 +14,15 @@ class Acciones:
     MALLA_AUTOCOMPLETAR = 'malla.autocompletar'
     MALLA_PUBLICAR = 'malla.publicar'
 
+    FAENA_CREAR = 'faena.crear'
+    FAENA_RENOMBRAR = 'faena.renombrar'
+    FAENA_REORDENAR = 'faena.reordenar'
+    FAENA_ELIMINAR = 'faena.eliminar'
+
+    TURNO_AGREGAR = 'turno.agregar'
+    TURNO_CUPOS = 'turno.cupos'
+    TURNO_QUITAR = 'turno.quitar'
+
     ASIGNACION_ASIGNAR = 'asignacion.asignar'
     ASIGNACION_QUITAR = 'asignacion.quitar'
     ASIGNACION_MOVER = 'asignacion.mover'
@@ -34,6 +43,13 @@ ACCIONES = [
     (Acciones.MALLA_INICIAR, 'Iniciar malla'),
     (Acciones.MALLA_AUTOCOMPLETAR, 'Autocompletar malla'),
     (Acciones.MALLA_PUBLICAR, 'Publicar malla'),
+    (Acciones.FAENA_CREAR, 'Crear faena'),
+    (Acciones.FAENA_RENOMBRAR, 'Editar faena'),
+    (Acciones.FAENA_REORDENAR, 'Reordenar faena'),
+    (Acciones.FAENA_ELIMINAR, 'Eliminar faena'),
+    (Acciones.TURNO_AGREGAR, 'Agregar puesto a faena'),
+    (Acciones.TURNO_CUPOS, 'Cambiar cupos'),
+    (Acciones.TURNO_QUITAR, 'Quitar puesto de faena'),
     (Acciones.ASIGNACION_ASIGNAR, 'Asignar trabajador'),
     (Acciones.ASIGNACION_QUITAR, 'Quitar asignación'),
     (Acciones.ASIGNACION_MOVER, 'Mover asignación'),
@@ -46,6 +62,8 @@ ACCIONES = [
 class Entidades:
     USUARIO = 'usuario'
     MALLA = 'malla'
+    FAENA = 'faena'
+    TURNO = 'turno'
     ASIGNACION = 'asignacion'
     INASISTENCIA = 'inasistencia'
 
@@ -53,6 +71,8 @@ class Entidades:
 ENTIDADES = [
     (Entidades.USUARIO, 'Usuario'),
     (Entidades.MALLA, 'Malla'),
+    (Entidades.FAENA, 'Faena'),
+    (Entidades.TURNO, 'Puesto de faena'),
     (Entidades.ASIGNACION, 'Asignación'),
     (Entidades.INASISTENCIA, 'Inasistencia'),
 ]

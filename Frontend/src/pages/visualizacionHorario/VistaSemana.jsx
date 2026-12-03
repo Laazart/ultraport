@@ -24,7 +24,8 @@ const TurnoDelDia = ({ turno }) => (
       <span><i className="bi bi-box-arrow-right"></i> Salida {salida(turno)}</span>
     </div>
     <div className="hor-dia-turno-detalle">
-      <span><i className="bi bi-geo-alt"></i> {turno.area}</span>
+      <span><i className="bi bi-signpost-2"></i> {turno.faena}</span>
+      {turno.area && turno.area !== turno.faena && <span><i className="bi bi-geo-alt"></i> {turno.area}</span>}
       <span><i className="bi bi-person-gear"></i> {turno.funcion}</span>
       {turno.maquina && <span><i className="bi bi-truck"></i> {turno.maquina}</span>}
     </div>
@@ -54,7 +55,7 @@ const MiSemana = ({ dias, hoy }) => (
           )}
 
           {dia.turnos.length > 0 ? (
-            dia.turnos.map((t) => <TurnoDelDia key={`${t.id_bloque}-${t.area}-${t.funcion}`} turno={t} />)
+            dia.turnos.map((t) => <TurnoDelDia key={`${t.id_bloque}-${t.faena}-${t.funcion}`} turno={t} />)
           ) : (
             <div className={`hor-dia-estado ${dia.estado}`}>
               <i className={`bi ${estado?.icono ?? 'bi-dash-circle'}`}></i>

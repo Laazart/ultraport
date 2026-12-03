@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.shortcuts import get_object_or_404
 from usuarios.permissions import Permisos, TienePermiso, tiene_permiso
-from .models import BloqueTurno, NotificacionInasistencia, Malla, Turno, Asignacion
+from .models import Area, BloqueTurno, Faena, NotificacionInasistencia, Malla, Turno, Asignacion
 from datetime import timedelta, date
 from .plantillas import PLANTILLA_BASE, BLOQUES_PLANTILLA
 from django.utils import timezone
@@ -16,11 +16,13 @@ from .serializers_horario import FiltroFechaSerializer, RangoFechasSerializer
 from .serializers import (
     AsignacionSerializer, BloqueTurnoSerializer, IniciarPlanificacionSerializer, MallaSerializer, MoverAsignacionSerializer,
     ReemplazarAsignacionSerializer, TurnoSerializer, CambiarEstadoSerializer, NotificacionInasistenciaSerializer,
-    horario_de, nombre_turno,
+    horario_de, nombre_turno, AreaSerializer, FaenaSerializer, CrearFaenaSerializer,
+    EditarFaenaSerializer, MoverFaenaSerializer, AgregarPuestoSerializer, CambiarCuposSerializer,
 )
 from .services import (
     asignar_usuario, autocompletar_malla, iniciar_planificacion, mover_asignacion,
-    publicar_malla, quitar_asignacion, reemplazar_asignacion, requerimientos_desde_plantilla,
+    publicar_malla, quitar_asignacion, reemplazar_asignacion, iniciar_malla_del_dia,
+    agregar_puesto, cambiar_cupos, crear_faena, editar_faena, eliminar_faena, mover_faena, quitar_puesto,
     crear_inasistencia, cambiar_estado_inasistencia, conflictos_de_aviso,
 )
 from .reportes import pdf_inasistencias, pdf_malla, xlsx_inasistencias, xlsx_malla
@@ -84,7 +86,8 @@ def _conflicto(asignacion):
         'orden_turno': bloque.orden_secuencia,
         'turno': nombre_turno(bloque),
         'horario': horario_de(bloque),
-        'area': turno.id_area.nombre_area if turno.id_area else None,
+        'faena': turno.id_faena.nombre,
+        'area': turno.id_faena.id_area.nombre_area if turno.id_faena.id_area else None,
         'puesto': turno.id_puesto.nombre_puesto,
         'estado_malla': turno.id_malla.estado,
     }
@@ -101,7 +104,11 @@ class MallaViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         qs = (
             Malla.objects
-            .prefetch_related('turnos__id_bloque', 'turnos__id_puesto', 'turnos__asignaciones__id_usuario')
+            .prefetch_related(
+                'faenas__id_area',
+                'turnos__id_bloque', 'turnos__id_faena__id_area', 'turnos__id_puesto',
+                'turnos__asignaciones__id_usuario',
+            )
             .order_by('-fecha')
         )
         if self.action == 'list':
@@ -128,15 +135,16 @@ class MallaViewSet(viewsets.ReadOnlyModelViewSet):
 
         existente = self.get_queryset().filter(fecha=fecha).first()
         if existente is not None:
-            return Response(MallaSerializer(existente).data, status=status.HTTP_200_OK)
+            return Response(
+                {**MallaSerializer(existente).data, 'copiada_de': None}, status=status.HTTP_200_OK,
+            )
 
-        malla = iniciar_planificacion(
-            fecha=fecha,
-            requerimientos=requerimientos_desde_plantilla(),
-            creado_por=request.user,
-            plantilla=True,
+        # Copia faenas, puestos y cupos de la malla anterior (o usa la plantilla).
+        malla, origen = iniciar_malla_del_dia(fecha, actor=request.user)
+        return Response(
+            {**MallaSerializer(malla).data, 'copiada_de': origen.fecha if origen else None},
+            status=status.HTTP_201_CREATED,
         )
-        return Response(MallaSerializer(malla).data, status=status.HTTP_201_CREATED)
     @action(detail=False, methods=['post'], url_path='iniciar')
     def iniciar(self, request):
         serializer = IniciarPlanificacionSerializer(data=request.data)
@@ -169,13 +177,84 @@ class BloquesView(generics.ListAPIView):
     queryset = BloqueTurno.objects.order_by('orden_secuencia')
 
 
+class AreasView(generics.ListAPIView):
+    """Catálogo de áreas generales (categoría opcional de cada faena)."""
+    serializer_class = AreaSerializer
+    permission_classes = [IsAuthenticated, TienePermiso]
+    permiso_requerido = Permisos.PLANIFICAR_TURNOS
+    pagination_class = None
+    queryset = Area.objects.order_by('id_area')
+
+
+class FaenaViewSet(viewsets.GenericViewSet):
+    """Faenas de un turno (bloque) de una malla. También en mallas publicadas."""
+    serializer_class = FaenaSerializer
+    permission_classes = [IsAuthenticated, TienePermiso]
+    permiso_requerido = Permisos.PLANIFICAR_TURNOS
+    queryset = Faena.objects.select_related('id_malla', 'id_bloque', 'id_area')
+
+    def create(self, request):
+        entrada = CrearFaenaSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        d = entrada.validated_data
+        faena = crear_faena(d['id_malla'], d['id_bloque'], d['nombre'], d.get('id_area'), actor=request.user)
+        return Response(FaenaSerializer(faena).data, status=status.HTTP_201_CREATED)
+
+    def partial_update(self, request, pk=None):
+        faena = self.get_object()
+        entrada = EditarFaenaSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        cambios = {}
+        if 'nombre' in entrada.validated_data:
+            cambios['nombre'] = entrada.validated_data['nombre']
+        if 'id_area' in entrada.validated_data:
+            cambios['area'] = entrada.validated_data['id_area']
+        if not cambios:
+            return Response({'detail': 'Indica el nombre o el área.'}, status=status.HTTP_400_BAD_REQUEST)
+        editar_faena(faena, **cambios, actor=request.user)
+        return Response(FaenaSerializer(faena).data)
+
+    def destroy(self, request, pk=None):
+        eliminar_faena(self.get_object(), actor=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=['post'])
+    def mover(self, request, pk=None):
+        entrada = MoverFaenaSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        ordenadas = mover_faena(self.get_object(), entrada.validated_data['sentido'], actor=request.user)
+        return Response(FaenaSerializer(ordenadas, many=True).data)
+
+
 class TurnoViewSet(viewsets.ReadOnlyModelViewSet):
+    """Puestos (con cupos) de cada faena; candidatos para cubrirlos."""
     serializer_class = TurnoSerializer
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.PLANIFICAR_TURNOS
 
     def get_queryset(self):
-        return Turno.objects.select_related('id_malla', 'id_bloque', 'id_puesto')
+        return Turno.objects.select_related('id_malla', 'id_bloque', 'id_faena__id_area', 'id_puesto')
+
+    def create(self, request):
+        entrada = AgregarPuestoSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        d = entrada.validated_data
+        turno = agregar_puesto(
+            d['id_faena'], d['id_puesto'], d['cupos'],
+            d.get('id_maquinaria_req'), d.get('id_tipo_licencia_req'), actor=request.user,
+        )
+        return Response(TurnoSerializer(turno).data, status=status.HTTP_201_CREATED)
+
+    def partial_update(self, request, pk=None):
+        turno = self.get_object()
+        entrada = CambiarCuposSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        cambiar_cupos(turno, entrada.validated_data['cupos'], actor=request.user)
+        return Response(TurnoSerializer(turno).data)
+
+    def destroy(self, request, pk=None):
+        quitar_puesto(self.get_object(), actor=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=['get'])
     def candidatos(self, request, pk=None):

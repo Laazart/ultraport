@@ -9,6 +9,7 @@ from usuarios.models import Puesto, Rol, Usuario
 from usuarios.permissions import Roles
 from .models import Asignacion, BloqueTurno, Malla, NotificacionInasistencia, Turno
 from .serializers import MENSAJE_ADJUNTO_OBLIGATORIO
+from .fabricas_test import turno_de
 
 URL = '/api/inasistencias/'
 MIS_AVISOS_URL = '/api/inasistencias/mis-avisos/'
@@ -212,7 +213,7 @@ class AvisosPorTurnoApiTests(APITestCase):
     def _asignado(self, fecha, bloque, usuario=None, publicada=True):
         estado = Malla.Estados.PUBLICADA if publicada else Malla.Estados.BORRADOR
         malla, _ = Malla.objects.get_or_create(fecha=fecha, defaults={'estado': estado})
-        turno = Turno.objects.create(id_malla=malla, id_bloque=bloque, id_puesto=self.puesto, cupos=2)
+        turno = turno_de(malla, bloque, self.puesto, cupos=2)
         return Asignacion.objects.create(
             id_turno=turno, id_usuario=usuario or self.trabajador,
             estado=Asignacion.Estados.CONFIRMADO if publicada else Asignacion.Estados.BORRADOR,
@@ -251,6 +252,7 @@ class AvisosPorTurnoApiTests(APITestCase):
         self.assertEqual(conflictos[0]['orden_turno'], 2)
         self.assertEqual(conflictos[0]['turno'], '2° turno')
         self.assertEqual(conflictos[0]['puesto'], self.puesto.nombre_puesto)
+        self.assertEqual(conflictos[0]['faena'], en_publicada.id_turno.id_faena.nombre)
         self.assertEqual([c['estado_malla'] for c in conflictos], ['publicada', 'borrador'])
         for c in conflictos:
             self.assertNotIn('motivo', c)

@@ -1,5 +1,6 @@
 from rest_framework import serializers
-from .models import NotificacionInasistencia, BloqueTurno, Malla, Turno, Asignacion, ESTADOS_ACTIVOS
+from .models import Area, NotificacionInasistencia, BloqueTurno, Faena, Malla, Turno, Asignacion, ESTADOS_ACTIVOS
+from usuarios.models import Maquinaria, Puesto, TipoLicencia
 from .reglas import coberturas_por_estado, cubre
 
 from usuarios.models import Usuario
@@ -180,13 +181,16 @@ def coberturas_de_malla(malla):
 class TurnoSerializer(serializers.ModelSerializer):
     bloque = BloqueTurnoSerializer(source='id_bloque', read_only=True)
     puesto = serializers.CharField(source='id_puesto.nombre_puesto', read_only=True)
-    area = serializers.CharField(source='id_area.nombre_area', read_only=True)
+    faena = serializers.CharField(source='id_faena.nombre', read_only=True)
+    # Área general, tomada de la faena (se mantiene por compatibilidad).
+    id_area = serializers.IntegerField(source='id_faena.id_area_id', read_only=True, allow_null=True)
+    area = serializers.CharField(source='id_faena.id_area.nombre_area', read_only=True, allow_null=True)
     asignaciones = serializers.SerializerMethodField()
 
     class Meta:
         model = Turno
         fields = [
-            'id_turno', 'id_bloque', 'id_area', 'area', 'id_puesto', 'puesto',
+            'id_turno', 'id_bloque', 'id_faena', 'faena', 'id_area', 'area', 'id_puesto', 'puesto',
             'id_maquinaria_req', 'id_tipo_licencia_req', 'cupos',
             'bloque', 'asignaciones',
         ]
@@ -212,13 +216,74 @@ class TurnoSerializer(serializers.ModelSerializer):
         }
         return AsignacionSerializer(activas, many=True, context=contexto).data
 class RequerimientoTurnoSerializer(serializers.ModelSerializer):
+    # Área general opcional: se crea una faena por (bloque, área).
+    id_area = serializers.PrimaryKeyRelatedField(
+        queryset=Area.objects.all(), required=False, allow_null=True,
+    )
+
     class Meta:
         model = Turno
         fields = ['id_area', 'id_bloque', 'id_puesto', 'id_maquinaria_req', 'id_tipo_licencia_req', 'cupos']
 
 
+class AreaSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Area
+        fields = ['id_area', 'nombre_area']
+
+
+class FaenaSerializer(serializers.ModelSerializer):
+    area = serializers.CharField(source='id_area.nombre_area', read_only=True, allow_null=True)
+
+    class Meta:
+        model = Faena
+        fields = ['id_faena', 'id_malla', 'id_bloque', 'nombre', 'id_area', 'area', 'orden']
+        read_only_fields = fields
+
+
+# Entradas de la edición de faenas y puestos. El nombre y los cupos los valida
+# el servicio (mensajes en español y reglas de unicidad).
+
+class CrearFaenaSerializer(serializers.Serializer):
+    id_malla = serializers.PrimaryKeyRelatedField(queryset=Malla.objects.all())
+    id_bloque = serializers.PrimaryKeyRelatedField(queryset=BloqueTurno.objects.all())
+    nombre = serializers.CharField(allow_blank=True, max_length=200)
+    id_area = serializers.PrimaryKeyRelatedField(
+        queryset=Area.objects.all(), required=False, allow_null=True,
+    )
+
+
+class EditarFaenaSerializer(serializers.Serializer):
+    nombre = serializers.CharField(allow_blank=True, max_length=200, required=False)
+    id_area = serializers.PrimaryKeyRelatedField(
+        queryset=Area.objects.all(), required=False, allow_null=True,
+    )
+
+
+class MoverFaenaSerializer(serializers.Serializer):
+    sentido = serializers.IntegerField()
+
+
+class AgregarPuestoSerializer(serializers.Serializer):
+    id_faena = serializers.PrimaryKeyRelatedField(queryset=Faena.objects.all())
+    id_puesto = serializers.PrimaryKeyRelatedField(queryset=Puesto.objects.all())
+    cupos = serializers.IntegerField()
+    id_maquinaria_req = serializers.PrimaryKeyRelatedField(
+        queryset=Maquinaria.objects.all(), required=False, allow_null=True,
+    )
+    id_tipo_licencia_req = serializers.PrimaryKeyRelatedField(
+        queryset=TipoLicencia.objects.all(), required=False, allow_null=True,
+    )
+
+
+class CambiarCuposSerializer(serializers.Serializer):
+    cupos = serializers.IntegerField()
+
+
 class MallaSerializer(serializers.ModelSerializer):
     turnos = TurnoSerializer(many=True, read_only=True)
+    # Todas las faenas de la malla, también las que aún no tienen puestos.
+    faenas = FaenaSerializer(many=True, read_only=True)
 
     def to_representation(self, instance):
         # Avisos aprobados y pendientes del día, una vez por malla, para marcar
@@ -230,7 +295,7 @@ class MallaSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Malla
-        fields = ['id_malla', 'fecha', 'estado', 'turnos']
+        fields = ['id_malla', 'fecha', 'estado', 'faenas', 'turnos']
 
 
 class IniciarPlanificacionSerializer(serializers.Serializer):

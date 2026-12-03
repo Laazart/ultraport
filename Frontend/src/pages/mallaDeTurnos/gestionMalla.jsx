@@ -5,6 +5,8 @@ import TextoRol from '../../components/TextoRol';
 import horarioService from '../../services/horario';
 import { mensajeError } from '../../services/api';
 import BotonCargando from '../../components/BotonCargando';
+import { catalogoService } from '../../services/userService';
+import FaenaMalla, { EdicionPuesto, NuevaFaena } from './FaenaMalla';
 import '../home/home.css';
 import './gestionMalla.css';
 
@@ -81,12 +83,17 @@ const bloqueInicialDe = (m) => {
   return (con ?? m.turnos[0])?.bloque.nombre_bloque ?? 'primer_turno';
 };
 
-// Pestaña (nombre_bloque) del turno N en la malla, o null si no existe.
-const bloquePorOrden = (m, orden) =>
-  m.turnos.find((t) => t.bloque.orden_secuencia === orden)?.bloque.nombre_bloque ?? null;
+// Turnos conocidos: el catálogo (incluye los que aún no tienen puestos) o, si
+// todavía no carga, los que aparecen en la malla.
+const bloquesConocidos = (m, catalogo) =>
+  catalogo.length > 0 ? catalogo : m.turnos.map((t) => t.bloque);
 
-const ordenDeBloque = (m, nombreBloque) =>
-  m.turnos.find((t) => t.bloque.nombre_bloque === nombreBloque)?.bloque.orden_secuencia ?? null;
+// Pestaña (nombre_bloque) del turno N, aunque no tenga puestos; null si no existe.
+const bloquePorOrden = (m, orden, catalogo) =>
+  bloquesConocidos(m, catalogo).find((b) => b.orden_secuencia === orden)?.nombre_bloque ?? null;
+
+const ordenDeBloque = (m, nombreBloque, catalogo) =>
+  bloquesConocidos(m, catalogo).find((b) => b.nombre_bloque === nombreBloque)?.orden_secuencia ?? null;
 
 // ?turno=N válido (entero positivo) o null.
 const leerTurno = (valor) => {
@@ -129,6 +136,12 @@ const GestionMalla = () => {
   // Turno (orden_secuencia) elegido en "Nueva planificación".
   const [turnoNuevo, setTurnoNuevo] = useState(TURNO_POR_DEFECTO);
   const [bloquesCatalogo, setBloquesCatalogo] = useState([]);
+  // Copia del catálogo para abrir un ?turno=N tras una carga asíncrona (sin
+  // depender del render en que se creó la función).
+  const catalogoRef = useRef([]);
+  // Catálogos para agregar puestos a las faenas.
+  const [puestos, setPuestos] = useState([]);
+  const [maquinarias, setMaquinarias] = useState([]);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [cargando, setCargando] = useState(false);
@@ -175,7 +188,8 @@ const GestionMalla = () => {
 
   // orden: turno a abrir (1, 2, 3). Sin orden, el primer bloque con cupos libres.
   const abrirMalla = (m, orden = null) => {
-    const bloque = (orden && bloquePorOrden(m, orden)) || bloqueInicialDe(m);
+    const catalogo = catalogoRef.current;
+    const bloque = (orden && bloquePorOrden(m, orden, catalogo)) || bloqueInicialDe(m);
     setMalla(m);
     setAviso('');
     setBloqueActivo(bloque);
@@ -183,7 +197,7 @@ const GestionMalla = () => {
     setCandidatos([]);
     setMoviendo(null);
     setMallas((prev) => prev.map((x) => (x.id_malla === m.id_malla ? { ...x, estado: m.estado } : x)));
-    sincronizarUrl(m.fecha, ordenDeBloque(m, bloque));
+    sincronizarUrl(m.fecha, ordenDeBloque(m, bloque, catalogo));
   };
 
   const cambiarBloque = (b) => {
@@ -231,19 +245,31 @@ const GestionMalla = () => {
       return;
     }
     setUsuario(currentUser);
+    // El enlace ?turno=N se abre con el catálogo ya cargado, para poder abrir
+    // un turno que aún no tiene puestos.
+    const catalogoListo = horarioService
+      .listarBloques()
+      .then((lista) => {
+        catalogoRef.current = lista;
+        setBloquesCatalogo(lista);
+      })
+      .catch((err) => setError(mensajeError(err, 'No se pudieron cargar los turnos.')));
     horarioService
       .listarMallas({ desde: sumarDias(hoyIso(), -DIAS_ATRAS_FRANJA) })
-      .then((lista) => {
+      .then(async (lista) => {
         const ordenada = ordenarPorFecha(lista);
         setMallas(ordenada);
+        await catalogoListo;
         abrirDesdeEnlace(ordenada);
       })
       .catch((err) => setError(mensajeError(err, 'No se pudieron cargar las mallas.')))
       .finally(() => setCargandoMallas(false));
-    horarioService
-      .listarBloques()
-      .then(setBloquesCatalogo)
-      .catch((err) => setError(mensajeError(err, 'No se pudieron cargar los turnos.')));
+    Promise.all([catalogoService.getPuestos(), catalogoService.getMaquinarias()])
+      .then(([p, m]) => {
+        setPuestos(p);
+        setMaquinarias(m);
+      })
+      .catch((err) => setError(mensajeError(err, 'No se pudieron cargar los catálogos.')));
   }, [navigate]);
 
   const recargarCandidatos = async (idTurno) => {
@@ -276,12 +302,14 @@ const GestionMalla = () => {
       const yaListada = fecha ? mallas.find((m) => m.fecha === fecha) : null;
       let resultado;
       let existia = true;
+      let copiadaDe = null;
       if (yaListada) {
         resultado = await horarioService.obtenerMalla(yaListada.id_malla);
       } else {
         const { malla: m, creada } = await horarioService.iniciarDesdePlantilla(fecha);
         resultado = m;
         existia = !creada;
+        copiadaDe = creada ? m.copiada_de : null;
       }
       // Solo entra a la franja si cae dentro de su ventana y no estaba ya.
       if (resultado.fecha >= inicioFranja && !mallas.some((m) => m.id_malla === resultado.id_malla)) {
@@ -290,6 +318,8 @@ const GestionMalla = () => {
       abrirMalla(resultado, turnoNuevo);
       if (existia) {
         setAviso(`Ya existía una malla para el ${formatearFecha(resultado.fecha)}; se abrió en el ${turnoNuevo}° turno.`);
+      } else if (copiadaDe) {
+        setAviso(`Se copiaron las faenas, puestos y cupos de la malla del ${formatearFecha(copiadaDe)}.`);
       }
     }, 'iniciar');
 
@@ -320,6 +350,52 @@ const GestionMalla = () => {
       setMoviendo(null);
       await refrescarMalla();
     }, `mover-${moviendo.id}`);
+
+  // --- Faenas y puestos: los errores los muestra cada faena junto a ella ---
+
+  // Las faenas nuevas se crean sin área general.
+  const handleCrearFaena = async ({ nombre }) => {
+    await horarioService.crearFaena({
+      id_malla: malla.id_malla,
+      id_bloque: bloqueActivoObj.id_bloque,
+      nombre,
+    });
+    await refrescarMalla();
+  };
+
+  const handleEditarFaena = async (faena, cambios) => {
+    await horarioService.editarFaena(faena.id_faena, cambios);
+    await refrescarMalla();
+  };
+
+  const handleMoverFaena = async (faena, sentido) => {
+    await horarioService.moverFaena(faena.id_faena, sentido);
+    await refrescarMalla();
+  };
+
+  const handleEliminarFaena = async (faena) => {
+    await horarioService.eliminarFaena(faena.id_faena);
+    await refrescarMalla();
+  };
+
+  const handleAgregarPuesto = async (datos) => {
+    await horarioService.agregarPuesto(datos);
+    await refrescarMalla();
+  };
+
+  const handleCambiarCupos = async (turno, cupos) => {
+    await horarioService.cambiarCupos(turno.id_turno, cupos);
+    await refrescarMalla();
+  };
+
+  const handleQuitarPuesto = async (turno) => {
+    await horarioService.quitarPuesto(turno.id_turno);
+    if (turnoSeleccionado?.id_turno === turno.id_turno) {
+      setTurnoSeleccionado(null);
+      setCandidatos([]);
+    }
+    await refrescarMalla();
+  };
 
   const seleccionarTurno = (turno) => {
     setTurnoSeleccionado(turno);
@@ -393,17 +469,28 @@ const GestionMalla = () => {
   const puedeRevisarAvisos = ROLES_GESTION_AVISOS.includes(usuario?.id_rol);
   const editable = Boolean(malla) && !cargando;
 
-  const bloques = malla
-    ? Object.values(
-        Object.fromEntries(malla.turnos.map((t) => [t.bloque.nombre_bloque, t.bloque]))
-      ).sort((a, b) => a.orden_secuencia - b.orden_secuencia)
-    : [];
+  // Pestañas: los 3 turnos del catálogo (aunque alguno aún no tenga faenas).
+  const bloques =
+    bloquesCatalogo.length > 0
+      ? bloquesCatalogo
+      : malla
+        ? Object.values(
+            Object.fromEntries(malla.turnos.map((t) => [t.bloque.nombre_bloque, t.bloque]))
+          ).sort((a, b) => a.orden_secuencia - b.orden_secuencia)
+        : [];
+  const bloqueActivoObj = bloques.find((b) => b.nombre_bloque === bloqueActivo);
 
   const turnosDelBloque = malla
     ? malla.turnos.filter((t) => t.bloque.nombre_bloque === bloqueActivo)
     : [];
 
-  const porArea = agruparPor(turnosDelBloque, (t) => t.area);
+  // Faenas del turno activo, en su orden (incluye las que aún no tienen puestos).
+  const faenasDelBloque = malla && bloqueActivoObj
+    ? (malla.faenas ?? [])
+        .filter((f) => f.id_bloque === bloqueActivoObj.id_bloque)
+        .sort((a, b) => a.orden - b.orden || a.id_faena - b.id_faena)
+    : [];
+  const turnosPorFaena = agruparPor(turnosDelBloque, (t) => t.id_faena);
 
   const totalAsignados = malla ? malla.turnos.reduce((n, t) => n + t.asignaciones.length, 0) : 0;
   const totalCupos = malla ? malla.turnos.reduce((n, t) => n + t.cupos, 0) : 0;
@@ -422,6 +509,196 @@ const GestionMalla = () => {
         (t) => t.bloque.nombre_bloque === b.nombre_bloque && t.id_turno !== idTurnoOrigen
       ),
     }));
+
+  // Un puesto (turno) con sus asignados; se muestra dentro de su faena.
+  const renderTurno = (turno) => {
+    const seleccionado = turnoSeleccionado?.id_turno === turno.id_turno;
+    return (
+      <div
+        key={turno.id_turno}
+        className={`gm-turno ${seleccionado ? 'seleccionado' : ''}`}
+        onClick={() => seleccionarTurno(turno)}
+      >
+        <div className="gm-turno-cabecera">
+          <span className="gm-turno-puesto">{turno.puesto}</span>
+          <Cupos asignados={turno.asignaciones.length} cupos={turno.cupos} />
+          <EdicionPuesto
+            key={`${turno.id_turno}-${turno.cupos}`}
+            turno={turno}
+            deshabilitado={!editable}
+            onCupos={handleCambiarCupos}
+            onQuitar={handleQuitarPuesto}
+          />
+        </div>
+
+        {turno.asignaciones.length === 0 ? (
+          <p className="gm-vacio">Sin trabajadores asignados.</p>
+        ) : (
+          <div className="table-responsive">
+            <table className="gm-tabla">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>RUT</th>
+                  <th>Correo</th>
+                  <th>Contrato</th>
+                  <th>Máquina</th>
+                  <th>Especialidad</th>
+                  <th>Estado</th>
+                  <th className="gm-col-acciones"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {turno.asignaciones.map((a) => {
+                  const enMovimiento = moviendo?.id === a.id_asignacion;
+                  return [
+                    <tr
+                      key={a.id_asignacion}
+                      className={
+                        a.aviso_aprobado
+                          ? 'gm-fila-aviso'
+                          : a.aviso_pendiente
+                            ? 'gm-fila-aviso-pendiente'
+                            : undefined
+                      }
+                    >
+                      <td className="gm-nombre">
+                        {a.usuario_nombre}
+                        {a.aviso_aprobado && (
+                          <span
+                            className="gm-aviso-tag"
+                            title="Tiene un aviso de inasistencia aprobado para este turno: reemplázalo."
+                          >
+                            <i className="bi bi-calendar-x"></i> Aviso de inasistencia aprobado
+                          </span>
+                        )}
+                        {!a.aviso_aprobado && a.aviso_pendiente && (
+                          <span
+                            className="gm-aviso-tag gm-aviso-tag-pendiente"
+                            title="Tiene un aviso de inasistencia para este turno que aún no se revisa."
+                          >
+                            <i className="bi bi-hourglass-split"></i> Aviso de inasistencia
+                            pendiente de revisión
+                            {puedeRevisarAvisos && (
+                              <Link
+                                to={RUTA_AVISOS}
+                                className="gm-aviso-link"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                Revisar aviso
+                              </Link>
+                            )}
+                          </span>
+                        )}
+                      </td>
+                      <td className="gm-mono">{a.rut ?? '—'}</td>
+                      <td>{a.correo ?? '—'}</td>
+                      <td>{a.contrato ?? '—'}</td>
+                      <td>{a.maquina ?? '—'}</td>
+                      <td>{a.especialidad ?? '—'}</td>
+                      <td>
+                        <EstadoBadge estado={a.estado} />
+                      </td>
+                      <td className="gm-col-acciones">
+                        <div className="gm-acciones-fila">
+                          <BotonCargando
+                            className={`gm-btn-icono ${enMovimiento ? 'activo' : ''}`}
+                            title="Mover a otro turno"
+                            disabled={!editable}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setMoviendo(
+                                enMovimiento ? null : { id: a.id_asignacion, destino: '' }
+                              );
+                            }}
+                          >
+                            <i className="bi bi-arrow-left-right"></i>
+                          </BotonCargando>
+                          <BotonCargando
+                            className="gm-btn-quitar"
+                            title={
+                              publicada
+                                ? 'Quitar (quedará como reemplazado)'
+                                : 'Quitar de este turno'
+                            }
+                            disabled={!editable}
+                            cargando={accion === `quitar-${a.id_asignacion}`}
+                            textoCargando={null}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleQuitar(a.id_asignacion);
+                            }}
+                          >
+                            <i className="bi bi-x-lg"></i>
+                          </BotonCargando>
+                        </div>
+                      </td>
+                    </tr>,
+                    enMovimiento && (
+                      <tr key={`mover-${a.id_asignacion}`} className="gm-fila-mover">
+                        <td colSpan={8} onClick={(e) => e.stopPropagation()}>
+                          <div className="gm-mover">
+                            <span>
+                              Mover a <strong>{a.usuario_nombre}</strong> a:
+                            </span>
+                            <select
+                              className="gm-input"
+                              value={moviendo.destino}
+                              onChange={(e) =>
+                                setMoviendo({ ...moviendo, destino: e.target.value })
+                              }
+                            >
+                              <option value="">Selecciona un turno…</option>
+                              {destinosPorBloque(turno.id_turno).map(({ bloque, turnos }) =>
+                                turnos.length === 0 ? null : (
+                                  <optgroup
+                                    key={bloque.nombre_bloque}
+                                    label={`${nombreTurno(bloque)} (${horarioBloque(bloque)})`}
+                                  >
+                                    {turnos.map((t) => (
+                                      <option key={t.id_turno} value={t.id_turno}>
+                                        {nombreTurno(bloque)} · {t.faena} · {t.puesto} (
+                                        {t.asignaciones.length}/{t.cupos})
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                )
+                              )}
+                            </select>
+                            <BotonCargando
+                              className="gm-btn gm-btn-primario"
+                              disabled={!editable || !moviendo.destino}
+                              cargando={accion === `mover-${a.id_asignacion}`}
+                              textoCargando="Moviendo..."
+                              onClick={handleMover}
+                            >
+                              Confirmar
+                            </BotonCargando>
+                            <BotonCargando
+                              className="gm-btn"
+                              disabled={cargando}
+                              onClick={() => setMoviendo(null)}
+                            >
+                              Cancelar
+                            </BotonCargando>
+                          </div>
+                          {publicada && (
+                            <p className="gm-mover-nota">
+                              La asignación actual quedará como reemplazada.
+                            </p>
+                          )}
+                        </td>
+                      </tr>
+                    ),
+                  ];
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="up-shell">
@@ -658,196 +935,36 @@ const GestionMalla = () => {
                 })}
               </div>
 
-              {Object.keys(porArea).length === 0 ? (
-                <EstadoVacio icono="bi-people" texto="No hay turnos en este bloque." />
-              ) : (
-                Object.entries(porArea).map(([area, turnosArea]) => (
-                  <div key={area} className="gm-area">
-                    <h3 className="gm-area-titulo">{area}</h3>
-
-                    {turnosArea.map((turno) => {
-                      const seleccionado = turnoSeleccionado?.id_turno === turno.id_turno;
-                      return (
-                        <div
-                          key={turno.id_turno}
-                          className={`gm-turno ${seleccionado ? 'seleccionado' : ''}`}
-                          onClick={() => seleccionarTurno(turno)}
-                        >
-                          <div className="gm-turno-cabecera">
-                            <span className="gm-turno-puesto">{turno.puesto}</span>
-                            <Cupos asignados={turno.asignaciones.length} cupos={turno.cupos} />
-                          </div>
-
-                          {turno.asignaciones.length === 0 ? (
-                            <p className="gm-vacio">Sin trabajadores asignados.</p>
-                          ) : (
-                            <div className="table-responsive">
-                              <table className="gm-tabla">
-                                <thead>
-                                  <tr>
-                                    <th>Nombre</th>
-                                    <th>RUT</th>
-                                    <th>Correo</th>
-                                    <th>Contrato</th>
-                                    <th>Máquina</th>
-                                    <th>Especialidad</th>
-                                    <th>Estado</th>
-                                    <th className="gm-col-acciones"></th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {turno.asignaciones.map((a) => {
-                                    const enMovimiento = moviendo?.id === a.id_asignacion;
-                                    return [
-                                      <tr
-                                        key={a.id_asignacion}
-                                        className={
-                                          a.aviso_aprobado
-                                            ? 'gm-fila-aviso'
-                                            : a.aviso_pendiente
-                                              ? 'gm-fila-aviso-pendiente'
-                                              : undefined
-                                        }
-                                      >
-                                        <td className="gm-nombre">
-                                          {a.usuario_nombre}
-                                          {a.aviso_aprobado && (
-                                            <span
-                                              className="gm-aviso-tag"
-                                              title="Tiene un aviso de inasistencia aprobado para este turno: reemplázalo."
-                                            >
-                                              <i className="bi bi-calendar-x"></i> Aviso de inasistencia aprobado
-                                            </span>
-                                          )}
-                                          {!a.aviso_aprobado && a.aviso_pendiente && (
-                                            <span
-                                              className="gm-aviso-tag gm-aviso-tag-pendiente"
-                                              title="Tiene un aviso de inasistencia para este turno que aún no se revisa."
-                                            >
-                                              <i className="bi bi-hourglass-split"></i> Aviso de inasistencia
-                                              pendiente de revisión
-                                              {puedeRevisarAvisos && (
-                                                <Link
-                                                  to={RUTA_AVISOS}
-                                                  className="gm-aviso-link"
-                                                  onClick={(e) => e.stopPropagation()}
-                                                >
-                                                  Revisar aviso
-                                                </Link>
-                                              )}
-                                            </span>
-                                          )}
-                                        </td>
-                                        <td className="gm-mono">{a.rut ?? '—'}</td>
-                                        <td>{a.correo ?? '—'}</td>
-                                        <td>{a.contrato ?? '—'}</td>
-                                        <td>{a.maquina ?? '—'}</td>
-                                        <td>{a.especialidad ?? '—'}</td>
-                                        <td>
-                                          <EstadoBadge estado={a.estado} />
-                                        </td>
-                                        <td className="gm-col-acciones">
-                                          <div className="gm-acciones-fila">
-                                            <BotonCargando
-                                              className={`gm-btn-icono ${enMovimiento ? 'activo' : ''}`}
-                                              title="Mover a otro turno"
-                                              disabled={!editable}
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                setMoviendo(
-                                                  enMovimiento ? null : { id: a.id_asignacion, destino: '' }
-                                                );
-                                              }}
-                                            >
-                                              <i className="bi bi-arrow-left-right"></i>
-                                            </BotonCargando>
-                                            <BotonCargando
-                                              className="gm-btn-quitar"
-                                              title={
-                                                publicada
-                                                  ? 'Quitar (quedará como reemplazado)'
-                                                  : 'Quitar de este turno'
-                                              }
-                                              disabled={!editable}
-                                              cargando={accion === `quitar-${a.id_asignacion}`}
-                                              textoCargando={null}
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                handleQuitar(a.id_asignacion);
-                                              }}
-                                            >
-                                              <i className="bi bi-x-lg"></i>
-                                            </BotonCargando>
-                                          </div>
-                                        </td>
-                                      </tr>,
-                                      enMovimiento && (
-                                        <tr key={`mover-${a.id_asignacion}`} className="gm-fila-mover">
-                                          <td colSpan={8} onClick={(e) => e.stopPropagation()}>
-                                            <div className="gm-mover">
-                                              <span>
-                                                Mover a <strong>{a.usuario_nombre}</strong> a:
-                                              </span>
-                                              <select
-                                                className="gm-input"
-                                                value={moviendo.destino}
-                                                onChange={(e) =>
-                                                  setMoviendo({ ...moviendo, destino: e.target.value })
-                                                }
-                                              >
-                                                <option value="">Selecciona un turno…</option>
-                                                {destinosPorBloque(turno.id_turno).map(({ bloque, turnos }) =>
-                                                  turnos.length === 0 ? null : (
-                                                    <optgroup
-                                                      key={bloque.nombre_bloque}
-                                                      label={`${nombreTurno(bloque)} (${horarioBloque(bloque)})`}
-                                                    >
-                                                      {turnos.map((t) => (
-                                                        <option key={t.id_turno} value={t.id_turno}>
-                                                          {nombreTurno(bloque)} · {t.area} · {t.puesto} (
-                                                          {t.asignaciones.length}/{t.cupos})
-                                                        </option>
-                                                      ))}
-                                                    </optgroup>
-                                                  )
-                                                )}
-                                              </select>
-                                              <BotonCargando
-                                                className="gm-btn gm-btn-primario"
-                                                disabled={!editable || !moviendo.destino}
-                                                cargando={accion === `mover-${a.id_asignacion}`}
-                                                textoCargando="Moviendo..."
-                                                onClick={handleMover}
-                                              >
-                                                Confirmar
-                                              </BotonCargando>
-                                              <BotonCargando
-                                                className="gm-btn"
-                                                disabled={cargando}
-                                                onClick={() => setMoviendo(null)}
-                                              >
-                                                Cancelar
-                                              </BotonCargando>
-                                            </div>
-                                            {publicada && (
-                                              <p className="gm-mover-nota">
-                                                La asignación actual quedará como reemplazada.
-                                              </p>
-                                            )}
-                                          </td>
-                                        </tr>
-                                      ),
-                                    ];
-                                  })}
-                                </tbody>
-                              </table>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ))
+              {faenasDelBloque.length === 0 && (
+                <EstadoVacio icono="bi-geo-alt" texto="No hay faenas en este turno. Agrega la primera." />
+              )}
+              {faenasDelBloque.map((f, i) => {
+                const turnosFaena = turnosPorFaena[f.id_faena] ?? [];
+                return (
+                  <FaenaMalla
+                    key={f.id_faena}
+                    faena={f}
+                    puestos={puestos}
+                    maquinarias={maquinarias}
+                    puestosOcupados={new Set(turnosFaena.map((t) => t.id_puesto))}
+                    esPrimera={i === 0}
+                    esUltima={i === faenasDelBloque.length - 1}
+                    deshabilitado={!editable}
+                    onEditar={handleEditarFaena}
+                    onMover={handleMoverFaena}
+                    onEliminar={handleEliminarFaena}
+                    onAgregarPuesto={handleAgregarPuesto}
+                  >
+                    {turnosFaena.length === 0 ? (
+                      <p className="gm-vacio">Esta faena aún no tiene puestos.</p>
+                    ) : (
+                      turnosFaena.map(renderTurno)
+                    )}
+                  </FaenaMalla>
+                );
+              })}
+              {bloqueActivoObj && (
+                <NuevaFaena deshabilitado={!editable} onCrear={handleCrearFaena} />
               )}
             </section>
 
@@ -863,7 +980,9 @@ const GestionMalla = () => {
                   <div className="gm-candidatos-turno">
                     <strong>{turnoSeleccionado.puesto}</strong>
                     <span>
-                      {turnoSeleccionado.area} · {horarioBloque(turnoSeleccionado.bloque)}
+                      {turnoSeleccionado.faena}
+                      {turnoSeleccionado.area ? ` (${turnoSeleccionado.area})` : ''} ·{' '}
+                      {horarioBloque(turnoSeleccionado.bloque)}
                     </span>
                     <Cupos
                       asignados={turnoSeleccionado.asignaciones.length}

@@ -8,6 +8,7 @@ from usuarios.models import Maquinaria, Puesto, Rol, Usuario
 from usuarios.permissions import Roles
 from usuarios.validar_rut import calcular_digito_verificador
 from .models import Area, Asignacion, BloqueTurno, Malla, Turno
+from .fabricas_test import faena_de, turno_de
 
 URL = '/api/horario/dia/'
 FECHA = date(2026, 10, 24)
@@ -73,9 +74,7 @@ class HorarioDiaTests(APITestCase):
             id_rol=Rol.objects.get(pk=rol) if rol else None, **extra)
 
     def _turno(self, bloque, puesto, area=None, maquina=None):
-        return Turno.objects.create(
-            id_malla=self.malla, id_bloque=bloque, id_puesto=puesto,
-            id_area=area, id_maquinaria_req=maquina, cupos=50)
+        return turno_de(self.malla, bloque, puesto, area=area, id_maquinaria_req=maquina, cupos=50)
 
     def _asignar(self, turno, usuario, estado=Asignacion.Estados.BORRADOR):
         return Asignacion.objects.create(id_turno=turno, id_usuario=usuario, estado=estado)
@@ -127,7 +126,7 @@ class HorarioDiaTests(APITestCase):
         data = self._get(self.trabajador).data
         self.assertEqual(data['mis_turnos'], [{
             'id_bloque': self.bloque3.pk, 'orden': 3, 'hora_inicio': '23:00', 'hora_termino': '07:00',
-            'cruza_medianoche': True, 'area': 'Naves y Embarcaciones', 'funcion': 'Capataz', 'maquina': None,
+            'cruza_medianoche': True, 'faena': 'Naves y Embarcaciones', 'area': 'Naves y Embarcaciones', 'funcion': 'Capataz', 'maquina': None,
         }])
         self.assertEqual([fila['codigo'] for fila in _filas(data) if fila['es_mio']], [str(self.trabajador.pk)])
 
@@ -207,15 +206,47 @@ class HorarioDiaTests(APITestCase):
         self.assertEqual(primero['total'], 4)
         self.assertEqual(
             [area['area'] for area in primero['areas']],
-            ['Almacenes 1 y 4', 'Naves y Embarcaciones', 'Sin área'],
+            ['Almacenes 1 y 4', 'Naves y Embarcaciones', None],
         )
         almacenes = primero['areas'][0]
-        self.assertEqual([faena['faena'] for faena in almacenes['faenas']], ['General'])
+        self.assertEqual([faena['faena'] for faena in almacenes['faenas']], ['Almacenes 1 y 4'])
         self.assertEqual(
             [fila['codigo'] for fila in almacenes['faenas'][0]['trabajadores']],
             [str(self.trabajador.pk), str(self.otro.pk)],
         )
         self.assertEqual([bloque['total'] for bloque in bloques[1:]], [0, 0])
+
+    def test_faenas_reales_en_su_orden_y_las_sin_area_sin_encabezado_al_final(self):
+        buque = faena_de(self.malla, self.bloque1, 'Buque María', self.naves, orden=2)
+        terminal = faena_de(self.malla, self.bloque1, 'Terminal 1', self.naves, orden=1)
+        tracto = faena_de(self.malla, self.bloque1, 'OP. Tracto Terminal 5', None, orden=0)
+        self._asignar(turno_de(self.malla, self.bloque1, self.capataz, faena=buque), self.otro)
+        self._asignar(turno_de(self.malla, self.bloque1, self.capataz, faena=terminal), self.trabajador)
+        self._asignar(turno_de(self.malla, self.bloque1, self.operador, faena=tracto), self.admin)
+
+        areas = self._get(self.encargado).data['bloques'][0]['areas']
+        self.assertEqual(
+            [(a['area'], [f['faena'] for f in a['faenas']]) for a in areas],
+            [
+                ('Naves y Embarcaciones', ['Terminal 1', 'Buque María']),
+                (None, ['OP. Tracto Terminal 5']),
+            ],
+        )
+        self.assertNotIn('General', [f['faena'] for a in areas for f in a['faenas']])
+        self.assertNotIn('Sin área', self._get(self.encargado).content.decode())
+
+    def test_mis_turnos_de_faena_sin_area_tiene_area_nula(self):
+        faena = faena_de(self.malla, self.bloque1, 'Buque María', None)
+        self._asignar(turno_de(self.malla, self.bloque1, self.capataz, faena=faena), self.trabajador)
+        mis_turnos = self._get(self.trabajador).data['mis_turnos']
+        self.assertEqual([(t['faena'], t['area']) for t in mis_turnos], [('Buque María', None)])
+
+    def test_mis_turnos_incluye_la_faena(self):
+        buque = faena_de(self.malla, self.bloque2, 'Buque María', self.naves)
+        self._asignar(turno_de(self.malla, self.bloque2, self.capataz, faena=buque), self.trabajador)
+        mis_turnos = self._get(self.trabajador).data['mis_turnos']
+        self.assertEqual(
+            [(t['faena'], t['area']) for t in mis_turnos], [('Buque María', 'Naves y Embarcaciones')])
 
     def test_fecha_invalida_400(self):
         self.client.force_authenticate(self.trabajador)
@@ -251,3 +282,24 @@ class HorarioDiaTests(APITestCase):
         codigos = [fila['codigo'] for fila in _filas(resp.data)]
         self.assertEqual(len(codigos), 20)
         self.assertEqual(codigos, sorted(codigos, key=int))
+
+    def test_consultas_constantes_con_mas_faenas(self):
+        self.client.force_authenticate(self.encargado)
+        faena = faena_de(self.malla, self.bloque1, 'Faena 0', self.naves)
+        self._asignar(turno_de(self.malla, self.bloque1, self.capataz, faena=faena), self.trabajador)
+        with self.assertNumQueries(3):
+            self.client.get(URL, {'fecha': FECHA.isoformat()})
+
+        for i in range(1, 12):
+            bloque = (self.bloque1, self.bloque2, self.bloque3)[i % 3]
+            area = (self.naves, self.almacenes, None)[i % 3]
+            faena = faena_de(self.malla, bloque, f'Faena {i}', area, orden=i)
+            self._asignar(
+                turno_de(self.malla, bloque, self.capataz, faena=faena),
+                self._usuario(f'faena{i}', Roles.TRABAJADOR),
+            )
+        with self.assertNumQueries(3):
+            resp = self.client.get(URL, {'fecha': FECHA.isoformat()})
+
+        faenas = [f['faena'] for b in resp.data['bloques'] for a in b['areas'] for f in a['faenas']]
+        self.assertEqual(len(faenas), 12)
