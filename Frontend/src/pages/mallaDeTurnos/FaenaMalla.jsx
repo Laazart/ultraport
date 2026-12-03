@@ -24,23 +24,6 @@ const useOperacion = () => {
   return { ocupado, error, setError, correr };
 };
 
-const SelectorArea = ({ areas, valor, onChange, disabled, etiqueta = 'Área general' }) => (
-  <select
-    className="gm-input gm-input-chico"
-    aria-label={etiqueta}
-    value={valor ?? ''}
-    onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
-    disabled={disabled}
-  >
-    <option value="">Sin área general</option>
-    {areas.map((a) => (
-      <option key={a.id_area} value={a.id_area}>
-        {a.nombre_area}
-      </option>
-    ))}
-  </select>
-);
-
 /** Cupos editables y quitar puesto, en la cabecera de cada puesto. */
 export const EdicionPuesto = ({ turno, deshabilitado, onCupos, onQuitar }) => {
   const [cupos, setCupos] = useState(String(turno.cupos));
@@ -205,12 +188,12 @@ const AgregarPuesto = ({ faena, puestos, maquinarias, ocupados, deshabilitado, o
 };
 
 /**
- * Una faena del turno: cabecera editable (nombre, área, orden, eliminar), sus
- * puestos (children) y "Agregar puesto".
+ * Una faena del turno: cabecera editable (nombre, orden, eliminar), sus
+ * puestos (children) y "Agregar puesto". El área general (id_area) sigue en el
+ * modelo y la API, pero no se edita aquí.
  */
 const FaenaMalla = ({
   faena,
-  areas,
   puestos,
   maquinarias,
   puestosOcupados,
@@ -309,13 +292,6 @@ const FaenaMalla = ({
         )}
 
         <div className="gm-faena-acciones">
-          <SelectorArea
-            areas={areas}
-            valor={faena.id_area}
-            disabled={bloqueado}
-            etiqueta={`Área general de ${faena.nombre}`}
-            onChange={(id_area) => correr('area', () => onEditar(faena, { id_area }))}
-          />
           <button
             type="button"
             className="gm-btn-icono"
@@ -366,18 +342,16 @@ const FaenaMalla = ({
   );
 };
 
-/** "+ Agregar faena" al final del turno: nombre y área general opcional. */
-export const NuevaFaena = ({ areas, deshabilitado, onCrear }) => {
+/** "+ Agregar faena" al final del turno: solo el nombre (se crea sin área general). */
+export const NuevaFaena = ({ deshabilitado, onCrear }) => {
   const [abierto, setAbierto] = useState(false);
   const [nombre, setNombre] = useState('');
-  const [idArea, setIdArea] = useState(null);
   const { ocupado, error, correr } = useOperacion();
 
   const enviar = async (e) => {
     e.preventDefault();
-    if (await correr('crear', () => onCrear({ nombre, id_area: idArea }))) {
+    if (await correr('crear', () => onCrear({ nombre }))) {
       setNombre('');
-      setIdArea(null);
       setAbierto(false);
     }
   };
@@ -407,7 +381,6 @@ export const NuevaFaena = ({ areas, deshabilitado, onCrear }) => {
         autoFocus
         required
       />
-      <SelectorArea areas={areas} valor={idArea} onChange={setIdArea} />
       <BotonCargando
         type="submit"
         className="gm-btn gm-btn-primario"

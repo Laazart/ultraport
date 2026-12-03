@@ -206,7 +206,7 @@ class HorarioDiaTests(APITestCase):
         self.assertEqual(primero['total'], 4)
         self.assertEqual(
             [area['area'] for area in primero['areas']],
-            ['Almacenes 1 y 4', 'Naves y Embarcaciones', 'Sin área'],
+            ['Almacenes 1 y 4', 'Naves y Embarcaciones', None],
         )
         almacenes = primero['areas'][0]
         self.assertEqual([faena['faena'] for faena in almacenes['faenas']], ['Almacenes 1 y 4'])
@@ -216,7 +216,7 @@ class HorarioDiaTests(APITestCase):
         )
         self.assertEqual([bloque['total'] for bloque in bloques[1:]], [0, 0])
 
-    def test_faenas_reales_en_su_orden_y_sin_area_al_final(self):
+    def test_faenas_reales_en_su_orden_y_las_sin_area_sin_encabezado_al_final(self):
         buque = faena_de(self.malla, self.bloque1, 'Buque María', self.naves, orden=2)
         terminal = faena_de(self.malla, self.bloque1, 'Terminal 1', self.naves, orden=1)
         tracto = faena_de(self.malla, self.bloque1, 'OP. Tracto Terminal 5', None, orden=0)
@@ -229,10 +229,17 @@ class HorarioDiaTests(APITestCase):
             [(a['area'], [f['faena'] for f in a['faenas']]) for a in areas],
             [
                 ('Naves y Embarcaciones', ['Terminal 1', 'Buque María']),
-                ('Sin área', ['OP. Tracto Terminal 5']),
+                (None, ['OP. Tracto Terminal 5']),
             ],
         )
         self.assertNotIn('General', [f['faena'] for a in areas for f in a['faenas']])
+        self.assertNotIn('Sin área', self._get(self.encargado).content.decode())
+
+    def test_mis_turnos_de_faena_sin_area_tiene_area_nula(self):
+        faena = faena_de(self.malla, self.bloque1, 'Buque María', None)
+        self._asignar(turno_de(self.malla, self.bloque1, self.capataz, faena=faena), self.trabajador)
+        mis_turnos = self._get(self.trabajador).data['mis_turnos']
+        self.assertEqual([(t['faena'], t['area']) for t in mis_turnos], [('Buque María', None)])
 
     def test_mis_turnos_incluye_la_faena(self):
         buque = faena_de(self.malla, self.bloque2, 'Buque María', self.naves)

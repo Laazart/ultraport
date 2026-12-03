@@ -49,7 +49,7 @@ const TarjetaMisTurnos = ({ turnos, fecha, esHoy }) => (
         </div>
         <div className="hor-mi-turno-detalle">
           <span><i className="bi bi-signpost-2"></i> {turno.faena}</span>
-          {turno.area !== turno.faena && <span><i className="bi bi-geo-alt"></i> {turno.area}</span>}
+          {turno.area && turno.area !== turno.faena && <span><i className="bi bi-geo-alt"></i> {turno.area}</span>}
           <span><i className="bi bi-person-gear"></i> {turno.funcion}</span>
           {turno.maquina && <span><i className="bi bi-truck"></i> {turno.maquina}</span>}
         </div>
@@ -90,9 +90,10 @@ const TablaTrabajadores = ({ trabajadores }) => {
 };
 
 // Área general y, dentro, cada faena con su nombre real (en el orden de la malla).
+// Las faenas sin área (area: null) se muestran directamente, sin encabezado.
 const GrupoArea = ({ area }) => (
   <section className="hor-area">
-    <h3 className="hor-area-titulo">{area.area}</h3>
+    {area.area && <h3 className="hor-area-titulo">{area.area}</h3>}
     {area.faenas.map((f) => (
       <div key={f.faena} className="hor-faena">
         <h4 className="hor-faena-titulo">{f.faena}</h4>
@@ -120,7 +121,7 @@ const DetalleBloque = ({ bloque, fecha, generadoEn }) => (
     {bloque.areas.length === 0 ? (
       <EstadoVacio icono="bi-people" texto="No hay trabajadores asignados en este turno." />
     ) : (
-      bloque.areas.map((a) => <GrupoArea key={a.area} area={a} />)
+      bloque.areas.map((a) => <GrupoArea key={a.area ?? 'sin-area'} area={a} />)
     )}
   </>
 );

@@ -139,8 +139,7 @@ const GestionMalla = () => {
   // Copia del catálogo para abrir un ?turno=N tras una carga asíncrona (sin
   // depender del render en que se creó la función).
   const catalogoRef = useRef([]);
-  // Catálogos para editar faenas y puestos.
-  const [areas, setAreas] = useState([]);
+  // Catálogos para agregar puestos a las faenas.
   const [puestos, setPuestos] = useState([]);
   const [maquinarias, setMaquinarias] = useState([]);
   const [error, setError] = useState('');
@@ -265,13 +264,8 @@ const GestionMalla = () => {
       })
       .catch((err) => setError(mensajeError(err, 'No se pudieron cargar las mallas.')))
       .finally(() => setCargandoMallas(false));
-    Promise.all([
-      horarioService.listarAreas(),
-      catalogoService.getPuestos(),
-      catalogoService.getMaquinarias(),
-    ])
-      .then(([a, p, m]) => {
-        setAreas(a);
+    Promise.all([catalogoService.getPuestos(), catalogoService.getMaquinarias()])
+      .then(([p, m]) => {
         setPuestos(p);
         setMaquinarias(m);
       })
@@ -359,12 +353,12 @@ const GestionMalla = () => {
 
   // --- Faenas y puestos: los errores los muestra cada faena junto a ella ---
 
-  const handleCrearFaena = async ({ nombre, id_area }) => {
+  // Las faenas nuevas se crean sin área general.
+  const handleCrearFaena = async ({ nombre }) => {
     await horarioService.crearFaena({
       id_malla: malla.id_malla,
       id_bloque: bloqueActivoObj.id_bloque,
       nombre,
-      id_area,
     });
     await refrescarMalla();
   };
@@ -950,7 +944,6 @@ const GestionMalla = () => {
                   <FaenaMalla
                     key={f.id_faena}
                     faena={f}
-                    areas={areas}
                     puestos={puestos}
                     maquinarias={maquinarias}
                     puestosOcupados={new Set(turnosFaena.map((t) => t.id_puesto))}
@@ -971,7 +964,7 @@ const GestionMalla = () => {
                 );
               })}
               {bloqueActivoObj && (
-                <NuevaFaena areas={areas} deshabilitado={!editable} onCrear={handleCrearFaena} />
+                <NuevaFaena deshabilitado={!editable} onCrear={handleCrearFaena} />
               )}
             </section>
 

@@ -75,11 +75,9 @@ def _nombre(usuario):
 
 # ---------------------------------------------------------------- datos
 
-SIN_AREA = 'Sin área'
-
-
 def _area_de(faena):
-    return faena.id_area.nombre_area if faena.id_area else SIN_AREA
+    """Área general de la faena, o '' si no tiene (no se muestra encabezado de área)."""
+    return faena.id_area.nombre_area if faena.id_area else ''
 
 
 def _agrupar_turnos(malla, bloque_filtro=None):
@@ -250,7 +248,9 @@ def pdf_malla(malla, bloque_filtro=None, completo=True):
         elementos.append(Paragraph(f'{_etiqueta_bloque(bloque)} · {_horario_bloque(bloque)}', ESTILO_BLOQUE))
         for faena, turnos in faenas.items():
             elementos.append(Paragraph(
-                f'{escape(faena.nombre.upper())} · {escape(_area_de(faena))}', ESTILO_AREA))
+                ' · '.join(escape(t) for t in (faena.nombre.upper(), _area_de(faena)) if t),
+                ESTILO_AREA,
+            ))
             for turno in turnos:
                 asignaciones = _asignaciones_activas(turno)
                 filas = [_fila(_datos_asignacion(turno, a), columnas) for a in asignaciones]
@@ -341,7 +341,7 @@ def xlsx_malla(malla, bloque_filtro=None, completo=True):
             for turno in turnos:
                 asignaciones = _asignaciones_activas(turno)
                 prefijo = [
-                    _etiqueta_bloque(bloque), _horario_bloque(bloque), faena.nombre, _area_de(faena),
+                    _etiqueta_bloque(bloque), _horario_bloque(bloque), faena.nombre, _area_de(faena) or None,
                     f'{len(asignaciones)}/{turno.cupos}',
                 ]
                 if not asignaciones:

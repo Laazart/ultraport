@@ -25,7 +25,7 @@ const TurnoDelDia = ({ turno }) => (
     </div>
     <div className="hor-dia-turno-detalle">
       <span><i className="bi bi-signpost-2"></i> {turno.faena}</span>
-      {turno.area !== turno.faena && <span><i className="bi bi-geo-alt"></i> {turno.area}</span>}
+      {turno.area && turno.area !== turno.faena && <span><i className="bi bi-geo-alt"></i> {turno.area}</span>}
       <span><i className="bi bi-person-gear"></i> {turno.funcion}</span>
       {turno.maquina && <span><i className="bi bi-truck"></i> {turno.maquina}</span>}
     </div>

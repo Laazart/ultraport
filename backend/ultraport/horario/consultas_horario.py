@@ -6,7 +6,6 @@ from usuarios.models import Usuario
 from usuarios.permissions import PERMISOS_POR_ROL, Permisos, Roles
 from .models import ESTADOS_ACTIVOS, Asignacion, BloqueTurno, Malla
 
-SIN_AREA = 'Sin área'
 SIN_TURNOS = 'Sin turnos esta semana'
 DIAS_SEMANA = 7
 
@@ -56,8 +55,9 @@ def _datos_bloque(bloque):
 
 
 def _area_de(turno):
+    """Área general de la faena, o None (la faena se muestra sin encabezado de área)."""
     area = turno.id_faena.id_area
-    return area.nombre_area if area else SIN_AREA
+    return area.nombre_area if area else None
 
 
 def _maquina_de(turno):
@@ -80,7 +80,8 @@ def _mi_turno(turno):
 
 
 def _orden_area(nombre):
-    return (nombre == SIN_AREA, nombre.lower())
+    # Las faenas sin área van al final, después de las agrupadas por área.
+    return (nombre is None, (nombre or '').lower())
 
 
 def _orden_turno(turno):
@@ -88,8 +89,9 @@ def _orden_turno(turno):
 
 
 def _areas(faenas_por_area):
-    """Áreas generales (alfabéticas, "Sin área" al final) y, dentro de cada una,
-    sus faenas en el orden de la malla."""
+    """Áreas generales (alfabéticas) y, dentro de cada una, sus faenas en el
+    orden de la malla. Las faenas sin área van al final en un grupo con
+    `area: None`, que se muestra sin encabezado."""
     return [
         {
             'area': area,

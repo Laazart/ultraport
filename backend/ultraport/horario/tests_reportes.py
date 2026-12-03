@@ -106,7 +106,7 @@ class ReporteMallaTests(_BaseReportes):
         faenas = list(dict.fromkeys((faena, area) for bloque, faena, area in filas if bloque == primer_bloque))
         self.assertEqual(faenas, [
             ('Terminal 1', 'Patio reportes'),
-            ('Buque Maria', 'Sin área'),
+            ('Buque Maria', None),
             ('Muelle reportes', 'Muelle reportes'),
         ])
 
@@ -118,6 +118,7 @@ class ReporteMallaTests(_BaseReportes):
         self.assertNotIn(-1, posiciones)
         self.assertEqual(posiciones, sorted(posiciones))
         self.assertIn(b'Patio reportes', contenido)
+        self.assertNotIn(rb'Sin \341rea', contenido)  # "Sin área" tal como lo escribe el PDF
 
     def test_pdf_responde_200_con_content_type_pdf(self):
         resp = self._get(self.encargado, self._url('pdf'))
