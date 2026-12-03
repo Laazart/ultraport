@@ -99,6 +99,56 @@ const horarioService = {
     return response.data;
   },
 
+  // --- Faenas de cada turno de la malla y sus puestos (cupos) ---
+
+  listarAreas: async () => {
+    const response = await http.get(`${API_URL}areas/`, getAuthHeaders());
+    return response.data;
+  },
+
+  crearFaena: async ({ id_malla, id_bloque, nombre, id_area = null }) => {
+    const response = await http.post(
+      `${API_URL}faenas/`,
+      { id_malla, id_bloque, nombre, id_area },
+      getAuthHeaders()
+    );
+    return response.data;
+  },
+
+  // cambios: { nombre?, id_area? } (id_area null = sin área general).
+  editarFaena: async (idFaena, cambios) => {
+    const response = await http.patch(`${API_URL}faenas/${idFaena}/`, cambios, getAuthHeaders());
+    return response.data;
+  },
+
+  // sentido: -1 sube, 1 baja.
+  moverFaena: async (idFaena, sentido) => {
+    const response = await http.post(`${API_URL}faenas/${idFaena}/mover/`, { sentido }, getAuthHeaders());
+    return response.data;
+  },
+
+  eliminarFaena: async (idFaena) => {
+    await http.delete(`${API_URL}faenas/${idFaena}/`, getAuthHeaders());
+  },
+
+  agregarPuesto: async ({ id_faena, id_puesto, cupos, id_maquinaria_req = null }) => {
+    const response = await http.post(
+      `${API_URL}turnos/`,
+      { id_faena, id_puesto, cupos, id_maquinaria_req },
+      getAuthHeaders()
+    );
+    return response.data;
+  },
+
+  cambiarCupos: async (idTurno, cupos) => {
+    const response = await http.patch(`${API_URL}turnos/${idTurno}/`, { cupos }, getAuthHeaders());
+    return response.data;
+  },
+
+  quitarPuesto: async (idTurno) => {
+    await http.delete(`${API_URL}turnos/${idTurno}/`, getAuthHeaders());
+  },
+
   // Crea la malla del día con sus 3 bloques (201) o devuelve la existente (200).
   iniciarDesdePlantilla: async (fecha) => {
     const body = fecha ? { fecha } : {};

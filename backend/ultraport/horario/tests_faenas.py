@@ -353,3 +353,146 @@ class ServiciosFaenaTests(_BaseMalla, TestCase):
         a = self._asignacion(origen, self._trabajador())
         movida = mover_asignacion(a, destino, actor=self.actor)
         self.assertEqual(movida.id_turno.id_faena.nombre, 'Tracto')
+
+
+class FaenasApiTests(_BaseMalla, APITestCase):
+    """CRUD de faenas y puestos por API (permiso de planificar)."""
+
+    def setUp(self):
+        self._preparar()
+        self.client.force_authenticate(self.actor)
+        self.malla = self._malla(date(2030, 3, 1))
+        self.naves = Area.objects.get(pk=1)
+
+    def _crear(self, nombre, bloque=None, area=None, malla=None):
+        datos = {'id_malla': (malla or self.malla).pk, 'id_bloque': (bloque or self.primero).pk, 'nombre': nombre}
+        if area is not None:
+            datos['id_area'] = area.pk
+        return self.client.post('/api/faenas/', datos, format='json')
+
+    def _detalle(self, malla=None):
+        resp = self.client.get(f'/api/mallas/{(malla or self.malla).pk}/')
+        self.assertEqual(resp.status_code, 200)
+        return resp.data
+
+    def test_catalogo_de_areas(self):
+        resp = self.client.get('/api/areas/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([a['id_area'] for a in resp.data], [1, 2, 3])
+
+    def test_crear_faena_vacia_aparece_en_la_malla(self):
+        resp = self._crear('Buque María', area=self.naves)
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual((resp.data['nombre'], resp.data['area']), ('Buque María', 'Naves y Embarcaciones'))
+        faenas = self._detalle()['faenas']
+        self.assertEqual([(f['nombre'], f['id_bloque']) for f in faenas], [('Buque María', self.primero.pk)])
+
+    def test_nombre_duplicado_en_la_misma_malla_y_turno_responde_400(self):
+        self._crear('Terminal 1')
+        resp = self._crear('terminal 1')
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('nombre', resp.data)
+        self.assertEqual(self._crear('Terminal 1', bloque=self.segundo).status_code, 201)
+
+    def test_nombre_vacio_responde_400(self):
+        resp = self._crear('   ')
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('nombre', resp.data)
+
+    def test_renombrar_cambiar_area_y_reordenar(self):
+        a = self._crear('A', area=self.naves).data
+        b = self._crear('B').data
+        resp = self.client.patch(f'/api/faenas/{a["id_faena"]}/', {'nombre': 'Terminal 1', 'id_area': None}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual((resp.data['nombre'], resp.data['id_area']), ('Terminal 1', None))
+        self.assertEqual(self.client.patch(f'/api/faenas/{a["id_faena"]}/', {}, format='json').status_code, 400)
+        resp = self.client.patch(f'/api/faenas/{a["id_faena"]}/', {'nombre': 'b'}, format='json')
+        self.assertEqual(resp.status_code, 400)
+
+        resp = self.client.post(f'/api/faenas/{b["id_faena"]}/mover/', {'sentido': -1}, format='json')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([f['nombre'] for f in resp.data], ['B', 'Terminal 1'])
+        resp = self.client.post(f'/api/faenas/{b["id_faena"]}/mover/', {'sentido': -1}, format='json')
+        self.assertEqual(resp.status_code, 400)
+
+    def test_puestos_y_cupos_por_api(self):
+        f = self._crear('Terminal 1').data
+        resp = self.client.post('/api/turnos/', {
+            'id_faena': f['id_faena'], 'id_puesto': self.puesto.pk, 'cupos': 4,
+        }, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual((resp.data['faena'], resp.data['cupos'], resp.data['id_bloque']),
+                         ('Terminal 1', 4, self.primero.pk))
+        id_turno = resp.data['id_turno']
+
+        repetido = self.client.post('/api/turnos/', {
+            'id_faena': f['id_faena'], 'id_puesto': self.puesto.pk, 'cupos': 1,
+        }, format='json')
+        self.assertEqual(repetido.status_code, 400)
+        self.assertIn('id_puesto', repetido.data)
+
+        self.assertEqual(self.client.patch(f'/api/turnos/{id_turno}/', {'cupos': 0}, format='json').status_code, 400)
+        resp = self.client.patch(f'/api/turnos/{id_turno}/', {'cupos': 7}, format='json')
+        self.assertEqual((resp.status_code, resp.data['cupos']), (200, 7))
+
+        turnos = self._detalle()['turnos']
+        self.assertEqual([(t['faena'], t['cupos']) for t in turnos], [('Terminal 1', 7)])
+
+        self.assertEqual(self.client.delete(f'/api/turnos/{id_turno}/').status_code, 204)
+        self.assertFalse(Turno.objects.filter(pk=id_turno).exists())
+
+    def test_eliminar_faena_con_asignaciones_responde_400_con_el_mensaje(self):
+        f = self._crear('Terminal 1').data
+        faena = Faena.objects.get(pk=f['id_faena'])
+        turno = turno_de(self.malla, self.primero, self.puesto, faena=faena, cupos=3)
+        self._asignacion(turno, self._trabajador())
+
+        resp = self.client.delete(f'/api/faenas/{faena.pk}/')
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('1 asignación(es) activa(s)', str(resp.data))
+        self.assertTrue(Faena.objects.filter(pk=faena.pk).exists())
+        resp = self.client.delete(f'/api/turnos/{turno.pk}/')
+        self.assertEqual(resp.status_code, 400)
+
+        Asignacion.objects.filter(id_turno=turno).delete()
+        self.assertEqual(self.client.delete(f'/api/faenas/{faena.pk}/').status_code, 204)
+        self.assertFalse(Faena.objects.filter(pk=faena.pk).exists())
+
+    def test_funciona_en_malla_publicada(self):
+        publicada = self._malla(date(2030, 3, 2), publicada=True)
+        resp = self._crear('Buque María', malla=publicada)
+        self.assertEqual(resp.status_code, 201)
+        resp = self.client.post('/api/turnos/', {
+            'id_faena': resp.data['id_faena'], 'id_puesto': self.puesto.pk, 'cupos': 2,
+        }, format='json')
+        self.assertEqual(resp.status_code, 201)
+
+    def test_mover_asignacion_entre_faenas_por_api(self):
+        f1 = Faena.objects.get(pk=self._crear('Terminal 1').data['id_faena'])
+        f2 = Faena.objects.get(pk=self._crear('Buque María').data['id_faena'])
+        origen = turno_de(self.malla, self.primero, self.puesto, faena=f1)
+        destino = turno_de(self.malla, self.primero, self.puesto, faena=f2)
+        a = self._asignacion(origen, self._trabajador())
+        resp = self.client.post(f'/api/asignaciones/{a.pk}/mover/', {'id_turno': destino.pk}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        a.refresh_from_db()
+        self.assertEqual(a.id_turno_id, destino.pk)
+
+    def test_trabajador_no_puede_editar_faenas_ni_puestos(self):
+        f = self._crear('Terminal 1').data
+        turno = turno_de(self.malla, self.primero, self.puesto, faena=Faena.objects.get(pk=f['id_faena']))
+        self.client.force_authenticate(self._trabajador())
+        url_f = f'/api/faenas/{f["id_faena"]}/'
+        llamadas = [
+            self.client.get('/api/areas/'),
+            self._crear('Otra'),
+            self.client.patch(url_f, {'nombre': 'X'}, format='json'),
+            self.client.post(f'{url_f}mover/', {'sentido': 1}, format='json'),
+            self.client.delete(url_f),
+            self.client.post('/api/turnos/', {'id_faena': f['id_faena'], 'id_puesto': self.puesto.pk, 'cupos': 1},
+                             format='json'),
+            self.client.patch(f'/api/turnos/{turno.pk}/', {'cupos': 3}, format='json'),
+            self.client.delete(f'/api/turnos/{turno.pk}/'),
+        ]
+        self.assertEqual([r.status_code for r in llamadas], [403] * len(llamadas))
+        self.assertTrue(Faena.objects.filter(pk=f['id_faena']).exists())
