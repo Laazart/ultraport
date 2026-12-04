@@ -16,11 +16,7 @@ MENSAJE_CREDENCIALES_INVALIDAS = 'RUT, correo o contraseña incorrectos'
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     """Login con RUT o correo + contraseña (RF-01) y entrega de JWT (RF-04)."""
-
-    # Campo de entrada: acepta RUT (con o sin puntos) o correo.
     username_field = 'identificador'
-    # Mismo mensaje y código para credenciales malas y cuentas bloqueadas:
-    # no se revela si la cuenta existe ni su estado (RF-02).
     default_error_messages = {'no_active_account': MENSAJE_CREDENCIALES_INVALIDAS}
 
     @classmethod
@@ -32,8 +28,6 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         identificador = attrs[self.username_field]
         encontrado = buscar_usuario_por_identificador(identificador)
-        # Se autentica siempre (aunque no exista) para no revelar por tiempo
-        # de respuesta si la cuenta existe.
         self.user = authenticate(
             request=self.context.get('request'),
             correo=encontrado.correo if encontrado else identificador,
@@ -76,7 +70,14 @@ class RestablecerPasswordSerializer(serializers.Serializer):
 class UsuarioSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=False, min_length=8)
     regex_celular_chile = RegexValidator(regex=r'^9\d{8}$', message="El número de celular debe tener 9 dígitos y comenzar con 9 (ej: 947492086).")
-    telefono= serializers.CharField(max_length=9, validators=[regex_celular_chile],help_text="Número celular de Chile (9 dígitos, comenzando con 9)")
+    telefono = serializers.CharField(
+        max_length=9,
+        required=False,
+        allow_null=True,
+        allow_blank=True,
+        validators=[regex_celular_chile],
+        help_text="Número celular de Chile (9 dígitos, comenzando con 9)",
+    )    
     tipo_contrato = serializers.SerializerMethodField(help_text='Tipo de contrato legible (RF-22), o null si no tiene.')
 
     class Meta:
@@ -99,7 +100,15 @@ class UsuarioSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Ya existe un usuario con ese RUT.')
 
         return rut_canonico
-
+    def validate_telefono(self, value):
+        if not value:
+            return None
+        qs = Usuario.objects.filter(telefono=value)
+        if self.instance is not None:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError('Este teléfono ya está registrado en otro usuario.')
+        return value
     def validate_id_rol(self, value):
         if value is not None:
             roles_permitidos = [1, 2, 3] # 1: Admin, 3: Trabajador, 2: Encargado
@@ -113,11 +122,8 @@ class UsuarioSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         if self.instance is None and not attrs.get('password'):
             raise serializers.ValidationError({'password': 'La contraseña es obligatoria.'})
-        # La reutilización de contraseñas la verifica usuarios.services.actualizar_usuario.
         return attrs
 
-    # Crear y editar pasan por usuarios.services (hash de contraseña, historial y
-    # auditoría). save() directo saltaría todo eso, así que se bloquea.
     def create(self, validated_data):
         raise NotImplementedError('Usa usuarios.services.crear_usuario().')
 
@@ -208,7 +214,6 @@ class UsuarioMaquinariaSerializer(serializers.ModelSerializer):
         fields = ['id_usuario_maquinaria', 'id_usuario', 'id_maquinaria', 'fecha_vencimiento']
 
 
-# --- Competencias de un trabajador (contrato, puestos, licencias, maquinaria) ---
 
 
 
@@ -318,5 +323,3 @@ class CompetenciasSerializer(serializers.Serializer):
                 raise serializers.ValidationError(f'La máquina {maquina.nombre_maquinaria} está repetida.')
             vistos.add(maquina.pk)
         return value
-
-    # El guardado y las advertencias están en usuarios.services.guardar_competencias.
