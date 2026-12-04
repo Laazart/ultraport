@@ -4,7 +4,8 @@ from django.contrib import admin
 from django.urls import path, include
 
 from .health import health
-
+def api_no_encontrada(request, *args, **kwargs):
+    return JsonResponse({'detail': 'Recurso no encontrado.'}, status=404)
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/health/', health, name='health'),
@@ -12,6 +13,7 @@ urlpatterns = [
     path('api/', include('horario.urls')),
     path('api/', include('horario.urls_horario')),
     path('api/', include('auditoria.urls')),
+    path('api/<path:ruta_inexistente>', api_no_encontrada),
 ]
 
 if settings.DEBUG:
