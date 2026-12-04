@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
-
+import NoEncontrado from './pages/noEncontrado/NoEncontrado.jsx'
 import App from './App.jsx'
 import Login from './pages/login/Login'
 import Home from './pages/home/Home'
@@ -40,6 +40,7 @@ createRoot(document.getElementById('root')).render(
         <Route path="/malla/gestion" element={<GestionMalla />} />
         <Route path="/horario" element={<VisualizacionHorario />} />
         <Route path="/auditoria" element={<Auditoria />} />
+        <Route path="*" element={<NoEncontrado />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,
