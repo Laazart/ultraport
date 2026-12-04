@@ -35,6 +35,14 @@ const FormularioUsuario = () => {
   const [licencias, setLicencias] = useState([]);
   const [maquinarias, setMaquinarias] = useState([]);
   const [error, setError] = useState(null);
+  const [notificacion, setNotificacion] = useState(null); // { tipo, mensaje } | null
+
+  // Cierra la notificación sola a los 6 segundos.
+  useEffect(() => {
+    if (!notificacion) return undefined;
+    const t = setTimeout(() => setNotificacion(null), 6000);
+    return () => clearTimeout(t);
+  }, [notificacion]);
 
   useEffect(() => {
     const cargarCatalogo = async () => {
@@ -209,6 +217,7 @@ const FormularioUsuario = () => {
   const handleGuardar = async (e) => {
     e.preventDefault();
     setError(null);
+    setNotificacion(null);
     if (!validarRut(formData.rut)) {
       setError("El RUT ingresado no es válido. Verifica que esté correcto.");
       return;
@@ -247,20 +256,29 @@ const FormularioUsuario = () => {
     } catch (error) {
       console.error("Error al guardar competencias:", error.response?.data);
       const motivo = mensajeDeError(error, "No se pudieron guardar las competencias.");
+      setGuardando(false);
       if (esModoEdicion) {
-        setError(`Los datos del usuario se guardaron, pero no sus competencias: ${motivo}`);
-        setGuardando(false);
-      } else {
-        alert(`El usuario se creó, pero no sus competencias: ${motivo}\nCorrígelas en la edición del usuario.`);
-        setGuardando(false);
-        navigate(`/usuarios/editar/${idUsuario}`);
+        setNotificacion({
+          tipo: 'error',
+          mensaje: `Los datos del usuario se guardaron, pero no sus competencias: ${motivo}`,
+        });
+        return;
       }
+      setNotificacion({
+        tipo: 'aviso',
+        mensaje: `El usuario se creó, pero no sus competencias: ${motivo}. Corrígelas en la edición del usuario.`,
+      });
+      setTimeout(() => navigate(`/usuarios/editar/${idUsuario}`), 1500);
       return;
     }
 
     const titulo = esModoEdicion ? "Usuario actualizado correctamente." : "Usuario creado exitosamente.";
-    alert(advertencias.length ? `${titulo}\n\nAdvertencias:\n- ${advertencias.join('\n- ')}` : titulo);
-    navigate('/usuarios');
+    setNotificacion({
+      tipo: 'exito',
+      mensaje: advertencias.length ? `${titulo} Advertencias: ${advertencias.join('; ')}` : titulo,
+    });
+    setGuardando(false);
+    setTimeout(() => navigate('/usuarios'), 1500);
   };
 
   const labelStyle = {
@@ -291,6 +309,21 @@ const FormularioUsuario = () => {
         <h1>{esModoEdicion ? 'Editar Usuario' : 'Nuevo Usuario'}</h1>
         <p>{esModoEdicion ? 'Modifica los datos del trabajador' : 'Completa los datos para registrar a un nuevo trabajador'}</p>
       </div>
+
+      {notificacion && (
+        <div role="status" className={`up-notif up-notif-${notificacion.tipo}`}>
+          <i className={`bi ${notificacion.tipo === 'exito' ? 'bi-check-circle' : notificacion.tipo === 'error' ? 'bi-x-circle' : 'bi-exclamation-triangle'}`}></i>
+          <span className="up-notif-texto">{notificacion.mensaje}</span>
+          <button
+            type="button"
+            className="up-notif-cerrar"
+            onClick={() => setNotificacion(null)}
+            aria-label="Cerrar"
+          >
+            <i className="bi bi-x-lg"></i>
+          </button>
+        </div>
+      )}
 
       <div className="up-dashboard-container" style={{maxWidth: '800px'}}>
         <div className="up-table-wrapper p-4 p-md-5" style={{textAlign: 'left'}}>

@@ -176,3 +176,69 @@
   transition: all 0.2s;
 }
 .btn-danger:hover { background: #d0453a; }
+.up-notif {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 2000;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: min(380px, calc(100vw - 40px));
+  padding: 14px 14px 14px 16px;
+  background: #101C2C;
+  border: 1px solid #1E3349;
+  border-left-width: 4px;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  color: #E9EEF5;
+  font-size: 14px;
+  line-height: 1.4;
+  animation: upNotifEntrar 0.3s ease;
+}
+
+.up-notif > i:first-child {
+  font-size: 18px;
+  margin-top: 1px;
+}
+
+.up-notif-texto {
+  flex: 1;
+  word-break: break-word;
+}
+
+.up-notif-exito { border-left-color: #2ECC71; }
+.up-notif-exito > i:first-child { color: #2ECC71; }
+
+.up-notif-error { border-left-color: #E2574C; }
+.up-notif-error > i:first-child { color: #F2867D; }
+
+.up-notif-aviso { border-left-color: #F2A63D; }
+.up-notif-aviso > i:first-child { color: #F2A63D; }
+
+.up-notif-cerrar {
+  background: transparent;
+  border: none;
+  color: #7E90A8;
+  cursor: pointer;
+  padding: 0;
+  font-size: 13px;
+}
+
+.up-notif-cerrar:hover {
+  color: #E9EEF5;
+}
+
+@keyframes upNotifEntrar {
+  from { opacity: 0; transform: translateX(30px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (max-width: 480px) {
+  .up-notif {
+    top: 12px;
+    right: 12px;
+    left: 12px;
+    max-width: none;
+  }
+}
