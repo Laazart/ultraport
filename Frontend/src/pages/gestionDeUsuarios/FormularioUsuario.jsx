@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import userService, {
   contratoService, competenciaService, catalogoService, etiquetaContrato, aplanarErrores,
@@ -25,6 +25,11 @@ const mensajeDeError = (error, porDefecto) => {
   return mensajes.length ? mensajes.join(' ') : porDefecto;
 };
 
+// Campos del formulario, en el orden en que aparecen (para enfocar el primero con error).
+const CAMPOS_FORMULARIO = ['rut', 'correo', 'nombres', 'apellidos', 'password', 'id_rol', 'id_contrato', 'telefono', 'estado'];
+const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const REGEX_TELEFONO = /^9\d{8}$/;
+
 const FormularioUsuario = () => {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -35,7 +40,15 @@ const FormularioUsuario = () => {
   const [licencias, setLicencias] = useState([]);
   const [maquinarias, setMaquinarias] = useState([]);
   const [error, setError] = useState(null);
+  const [erroresCampo, setErroresCampo] = useState({}); // { campo: mensaje }
   const [notificacion, setNotificacion] = useState(null); // { tipo, mensaje } | null
+  const formRef = useRef(null);
+  const alertaRef = useRef(null);
+
+  // Lleva a la vista el aviso general cuando aparece (el formulario es largo).
+  useEffect(() => {
+    if (error) alertaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [error]);
 
   // Cierra la notificación sola a los 6 segundos.
   useEffect(() => {
@@ -140,7 +153,76 @@ const FormularioUsuario = () => {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData({ ...formData, [name]: value });
+    if (erroresCampo[name]) {
+      setErroresCampo(({ [name]: _quitado, ...resto }) => resto);
+    }
   };
+
+  // --- Validación por campo ---
+
+  const validarFormulario = () => {
+    const errores = {};
+    const valor = (campo) => String(formData[campo] ?? '').trim();
+
+    if (!valor('rut')) errores.rut = 'Ingresa el RUT.';
+    else if (!validarRut(formData.rut)) errores.rut = 'El RUT no es válido. Verifica el dígito verificador.';
+
+    if (!valor('correo')) errores.correo = 'Ingresa el correo electrónico.';
+    else if (!REGEX_CORREO.test(valor('correo'))) errores.correo = 'Ingresa un correo válido (ej: usuario@empresa.cl).';
+
+    if (!valor('nombres')) errores.nombres = 'Ingresa los nombres.';
+    if (!valor('apellidos')) errores.apellidos = 'Ingresa los apellidos.';
+
+    if (!esModoEdicion && !valor('password')) errores.password = 'Ingresa una contraseña.';
+    else if (valor('password') && formData.password.length < 8) {
+      errores.password = 'La contraseña debe tener al menos 8 caracteres.';
+    }
+
+    if (!formData.id_rol) errores.id_rol = 'Selecciona un rol.';
+
+    if (valor('telefono') && !REGEX_TELEFONO.test(valor('telefono'))) {
+      errores.telefono = 'El teléfono debe tener 9 dígitos y comenzar con 9 (ej: 947492086).';
+    }
+    return errores;
+  };
+
+  // Marca los campos con error y enfoca el primero.
+  const mostrarErroresCampo = (errores) => {
+    setErroresCampo(errores);
+    const primero = CAMPOS_FORMULARIO.find((campo) => errores[campo]);
+    if (!primero) return;
+    requestAnimationFrame(() => {
+      const elemento = formRef.current?.elements.namedItem(primero);
+      elemento?.focus({ preventScroll: true });
+      elemento?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  };
+
+  // Separa un 400 del backend en errores por campo y el resto (aviso general).
+  const separarErroresBackend = (data) => {
+    const porCampo = {};
+    const resto = {};
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      for (const [campo, mensajes] of Object.entries(data)) {
+        if (CAMPOS_FORMULARIO.includes(campo)) porCampo[campo] = aplanarErrores(mensajes).join(' ');
+        else resto[campo] = mensajes;
+      }
+    }
+    return { porCampo, resto };
+  };
+
+  const propsCampo = (campo, ayuda) => {
+    const invalido = Boolean(erroresCampo[campo]);
+    const describe = [invalido && `error-${campo}`, ayuda].filter(Boolean).join(' ');
+    return {
+      'aria-invalid': invalido || undefined,
+      'aria-describedby': describe || undefined,
+    };
+  };
+  const claseCampo = (base, campo) => (erroresCampo[campo] ? `${base} is-invalid` : base);
+  const mensajeCampo = (campo) => erroresCampo[campo] && (
+    <div id={`error-${campo}`} className="invalid-feedback">{erroresCampo[campo]}</div>
+  );
 
   // --- Competencias ---
 
@@ -218,17 +300,23 @@ const FormularioUsuario = () => {
     e.preventDefault();
     setError(null);
     setNotificacion(null);
-    if (!validarRut(formData.rut)) {
-      setError("El RUT ingresado no es válido. Verifica que esté correcto.");
+    const errores = validarFormulario();
+    if (Object.keys(errores).length) {
+      mostrarErroresCampo(errores);
       return;
     }
+    setErroresCampo({});
     const errorCompetencias = validarCompetencias();
     if (errorCompetencias) {
       setError(errorCompetencias);
       return;
     }
-    const datosAEnviar = { ...formData, id_contrato: formData.id_contrato ? Number(formData.id_contrato): null};
-    if (esModoEdicion && !datosAEnviar.password) {
+    const datosAEnviar = {
+      ...formData,
+      telefono: formData.telefono.trim() || null,
+      id_contrato: formData.id_contrato ? Number(formData.id_contrato) : null,
+    };
+    if (esModoEdicion && !datosAEnviar.password.trim()) {
       delete datosAEnviar.password;
     }
     if (datosAEnviar.id_rol === '') datosAEnviar.id_rol = null;
@@ -244,7 +332,16 @@ const FormularioUsuario = () => {
       }
     } catch (error) {
       console.error("Error al guardar:", error.response?.data);
-      setError(mensajeDeError(error, "Hubo un error al procesar la solicitud. Revisa los datos."));
+      const { porCampo, resto } = error.response?.status === 400
+        ? separarErroresBackend(error.response.data)
+        : { porCampo: {}, resto: null };
+      if (Object.keys(porCampo).length) {
+        mostrarErroresCampo(porCampo);
+        const otros = aplanarErrores(resto);
+        if (otros.length) setError(otros.join(' '));
+      } else {
+        setError(mensajeDeError(error, "Hubo un error al procesar la solicitud. Revisa los datos."));
+      }
       setGuardando(false);
       return;
     }
@@ -329,7 +426,7 @@ const FormularioUsuario = () => {
         <div className="up-table-wrapper p-4 p-md-5" style={{textAlign: 'left'}}>
           
           {error && (
-            <div className="alert alert-danger" style={{backgroundColor: 'rgba(226, 87, 76, 0.1)', color: '#F2867D', border: '1px solid #E2574C'}}>
+            <div ref={alertaRef} role="alert" className="alert alert-danger" style={{backgroundColor: 'rgba(226, 87, 76, 0.1)', color: '#F2867D', border: '1px solid #E2574C'}}>
               {error}
             </div>
           )}
@@ -340,61 +437,69 @@ const FormularioUsuario = () => {
               <div>Cargando información...</div>
             </div>
           ) : (
-            <form onSubmit={handleGuardar}>
+            <form ref={formRef} onSubmit={handleGuardar} noValidate>
               {/* izquierda */}
               <div className="row mb-4">
                 <div className="col-md-6">
                   <label className="form-label" style={labelStyle}>RUT</label>
-                  <input 
-                    type="text" 
-                    className="form-control up-input" 
+                  <input
+                    type="text"
+                    className={claseCampo('form-control up-input', 'rut')}
                     name="rut"
                     value={formData.rut}
                     onChange={handleChange}
                     placeholder="12.345.678-9"
                     required
+                    {...propsCampo('rut')}
                   />
+                  {mensajeCampo('rut')}
                 </div>
                 {/* derecha */}
                 <div className="col-md-6 mt-3 mt-md-0">
                   <label className="form-label" style={labelStyle}>Correo Electrónico</label>
-                  <input 
-                    type="email" 
-                    className="form-control up-input" 
+                  <input
+                    type="email"
+                    className={claseCampo('form-control up-input', 'correo')}
                     name="correo"
                     value={formData.correo}
                     onChange={handleChange}
                     placeholder="usuario@empresa.cl"
                     required
+                    {...propsCampo('correo')}
                   />
+                  {mensajeCampo('correo')}
                 </div>
               </div>
               {/* izquierda */}
               <div className="row mb-4">
                 <div className="col-md-6">
                   <label className="form-label" style={labelStyle}>Nombres</label>
-                  <input 
-                    type="text" 
-                    className="form-control up-input" 
+                  <input
+                    type="text"
+                    className={claseCampo('form-control up-input', 'nombres')}
                     name="nombres"
                     value={formData.nombres}
                     onChange={handleChange}
                     placeholder="Ej. Juan Carlos"
                     required
+                    {...propsCampo('nombres')}
                   />
+                  {mensajeCampo('nombres')}
                 </div>
                 {/* derecha */}
                 <div className="col-md-6 mt-3 mt-md-0">
                   <label className="form-label" style={labelStyle}>Apellidos</label>
-                  <input 
-                    type="text" 
-                    className="form-control up-input" 
+                  <input
+                    type="text"
+                    className={claseCampo('form-control up-input', 'apellidos')}
                     name="apellidos"
                     value={formData.apellidos}
                     onChange={handleChange}
                     placeholder="Ej. Pérez Silva"
                     required
+                    {...propsCampo('apellidos')}
                   />
+                  {mensajeCampo('apellidos')}
                 </div>
               </div>
               {/* izquierda */}
@@ -405,7 +510,7 @@ const FormularioUsuario = () => {
                     </label>
                     <input 
                       type="password" 
-                      className="form-control up-input" 
+                      className={claseCampo('form-control up-input', 'password')}
                       name="password"
                       value={formData.password}
                       onChange={handleChange}
@@ -413,8 +518,9 @@ const FormularioUsuario = () => {
                       required={!esModoEdicion}
                       minLength={8}
                       autoComplete="new-password"
-                      aria-describedby={esModoEdicion ? "ayuda-password" : undefined}
+                      {...propsCampo('password', esModoEdicion ? 'ayuda-password' : undefined)}
                     />
+                    {mensajeCampo('password')}
                     {esModoEdicion && (
                       <div id="ayuda-password" className="form-text">
                         Déjalo en blanco para mantener la contraseña actual.
@@ -425,11 +531,12 @@ const FormularioUsuario = () => {
                 <div className="col-md-6 mt-3 mt-md-0">
                     <label className="form-label" style={labelStyle}>Rol del Sistema</label>
                     <select 
-                      className="form-select up-input" 
+                      className={claseCampo('form-select up-input', 'id_rol')}
                       name="id_rol"
                       value={formData.id_rol}
                       onChange={handleChange}
                       required
+                      {...propsCampo('id_rol')}
                     >
                       {/*5 Administrador | 7 Encargado de Planificacion | 6 Trabajador */}
                       <option value="">Selecciona un rol...</option>
@@ -437,6 +544,7 @@ const FormularioUsuario = () => {
                       <option value="2">Encargado de Planificacion</option>
                       <option value="3">Trabajador</option>
                     </select>
+                    {mensajeCampo('id_rol')}
                 </div>
               </div> 
               {/* izquierda */}
@@ -445,11 +553,11 @@ const FormularioUsuario = () => {
                   <div className="col-md-6">
                         <label className="form-label" style={labelStyle}>Contrato</label>
                         <select 
-                          className="form-select up-input" 
+                          className={claseCampo('form-select up-input', 'id_contrato')}
                           name="id_contrato"
                           value={formData.id_contrato}
                           onChange={handleChange}
-                          
+                          {...propsCampo('id_contrato')}
                         >
                           <option value="">Selecciona un contrato...</option>
                           {contratos.map((contrato) => (
@@ -458,19 +566,25 @@ const FormularioUsuario = () => {
                             </option>
                           ))}
                         </select>
-                  </div> 
+                        {mensajeCampo('id_contrato')}
+                  </div>
                 {/* derecha */}
                 <div className="col-md-6 mt-3 mt-md-0" >
-                        <label className="form-label" style={labelStyle}>Telefono</label>
-                        <input 
-                          type="text" 
-                          className="form-control up-input" 
+                        <label className="form-label" style={labelStyle}>
+                          Teléfono <span className="text-muted" style={{textTransform: 'none', fontSize: '11px'}}>(Opcional)</span>
+                        </label>
+                        <input
+                          type="tel"
+                          className={claseCampo('form-control up-input', 'telefono')}
                           name="telefono"
                           value={formData.telefono}
                           onChange={handleChange}
                           placeholder="Ej:947492086"
-                          required
+                          inputMode="numeric"
+                          maxLength={9}
+                          {...propsCampo('telefono')}
                         />
+                        {mensajeCampo('telefono')}
                 </div>
               </div>
               <div className="row mb-4">
@@ -481,14 +595,16 @@ const FormularioUsuario = () => {
                       <label className="form-label" style=  {labelStyle}>Estado de Cuenta
                       </label>
                       <select 
-                        className="form-select up-input" 
+                        className={claseCampo('form-select up-input', 'estado')}
                         name="estado"
                         value={formData.estado}
                         onChange={handleChange}
+                        {...propsCampo('estado')}
                       >
                         <option value="activo">Activo</option>
                         <option value="inactivo">Inactivo</option>
                       </select>
+                      {mensajeCampo('estado')}
                     </div>
                   )}
               </div>

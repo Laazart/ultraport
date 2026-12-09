@@ -188,7 +188,7 @@ const GestionDeUsuarios = () => {
                     <td className="fw-medium text-light">{u.rut}</td>
                     <td className="text-light">{u.nombres} {u.apellidos}</td>
                     <td><span className="rol-text">{u.correo}</span></td>
-                    <td><span className="fw-medium">{u.telefono}</span></td>
+                    <td><span className="fw-medium">{u.telefono || <span className="text-muted">—</span>}</span></td>
                     <td>{u.tipo_contrato || <span className="text-muted">Sin contrato</span>}</td>
                     <td>
                       <span className={`badge rounded-pill up-status-badge ${u.estado === 'activo' ? 'active' : 'inactive'}`}>
