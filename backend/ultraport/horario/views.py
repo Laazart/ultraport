@@ -25,7 +25,7 @@ from .services import (
     agregar_puesto, cambiar_cupos, crear_faena, editar_faena, eliminar_faena, mover_faena, quitar_puesto,
     crear_inasistencia, cambiar_estado_inasistencia, conflictos_de_aviso,
 )
-from .reportes import pdf_inasistencias, pdf_malla, xlsx_inasistencias, xlsx_malla
+from .reportes import json_inasistencias, json_malla, pdf_inasistencias, pdf_malla, xlsx_inasistencias, xlsx_malla
 class MisAvisosView(generics.ListCreateAPIView):
     serializer_class = NotificacionInasistenciaSerializer
     permission_classes = [IsAuthenticated, TienePermiso]
@@ -334,6 +334,11 @@ class MallasPublicadasView(APIView):
 
 
 class ReporteMallaView(APIView):
+    """
+    RF-19: reporte de una malla publicada (?bloque= opcional).
+    formato 'json' es la vista previa en pantalla; 'pdf' y 'xlsx' los archivos.
+    Los tres usan reportes.reporte_malla, así nunca difieren.
+    """
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.REPORTES_EXPORTACION
     formato = 'pdf'
@@ -345,33 +350,55 @@ class ReporteMallaView(APIView):
                 {'detail': 'Solo se puede exportar una malla publicada.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        bloque = request.query_params.get('bloque', '').strip() or None
+        if bloque is not None and not BloqueTurno.objects.filter(nombre_bloque=bloque).exists():
+            return Response(
+                {'detail': 'El bloque indicado no existe. Usa primer_turno, segundo_turno o tercer_turno.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        completo = tiene_permiso(request.user, Permisos.VER_DATOS_PERSONALES)
+        if self.formato == 'json':
+            return Response(json_malla(malla, bloque, completo=completo))
         generar = xlsx_malla if self.formato == 'xlsx' else pdf_malla
-        return generar(
-            malla,
-            request.query_params.get('bloque') or None,
-            completo=tiene_permiso(request.user, Permisos.VER_DATOS_PERSONALES),
-        )
+        return generar(malla, bloque, completo=completo)
 
 
 class ReporteInasistenciasView(APIView):
+    """
+    RF-20 y RF-21: reporte de inasistencias por rango (?desde=&hasta=&estado=).
+    formato 'json' es la vista previa en pantalla; 'pdf' y 'xlsx' los archivos.
+    Los tres usan reportes.reporte_inasistencias, así nunca difieren.
+    """
 
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.GESTIONAR_INASISTENCIA
     formato = 'pdf'
+    ESTADOS_VALIDOS = {clave for clave, _ in NotificacionInasistencia.ESTADOS}
+
+    def _leer_filtros(self, params):
+        """(desde, hasta, estado) o un mensaje de error para responder 400."""
+        fechas = {}
+        for campo in ('desde', 'hasta'):
+            valor = params.get(campo, '').strip()
+            if not valor:
+                return None, f'Indica la fecha "{campo}" (formato AAAA-MM-DD).'
+            try:
+                fechas[campo] = date.fromisoformat(valor)
+            except ValueError:
+                return None, f'La fecha "{campo}" no es válida (formato AAAA-MM-DD).'
+        if fechas['desde'] > fechas['hasta']:
+            return None, 'La fecha "desde" no puede ser posterior a "hasta".'
+        estado = params.get('estado', '').strip() or None
+        if estado is not None and estado not in self.ESTADOS_VALIDOS:
+            return None, 'Estado no válido. Usa pendiente, aprobado o rechazado.'
+        return (fechas['desde'], fechas['hasta'], estado), None
 
     def get(self, request):
-        try:
-            desde = date.fromisoformat(request.query_params['desde'])
-            hasta = date.fromisoformat(request.query_params['hasta'])
-        except (KeyError, ValueError):
-            return Response(
-                {'detail': 'Indique un rango válido (desde y hasta en formato AAAA-MM-DD).'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        if desde > hasta:
-            return Response(
-                {'detail': 'La fecha "desde" no puede ser posterior a "hasta".'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        filtros, error = self._leer_filtros(request.query_params)
+        if error:
+            return Response({'detail': error}, status=status.HTTP_400_BAD_REQUEST)
+        completo = tiene_permiso(request.user, Permisos.VER_DATOS_PERSONALES)
+        if self.formato == 'json':
+            return Response(json_inasistencias(*filtros, completo=completo, request=request))
         generar = xlsx_inasistencias if self.formato == 'xlsx' else pdf_inasistencias
-        return generar(desde, hasta, request.query_params.get('estado') or None)
+        return generar(*filtros, completo=completo)

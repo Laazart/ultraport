@@ -22,6 +22,8 @@ from reportlab.platypus import (
     KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
 )
 
+from usuarios.texto import normalizar_texto
+
 from .models import ESTADOS_ACTIVOS, NotificacionInasistencia
 from .serializers import texto_turnos_aviso
 
@@ -45,6 +47,7 @@ SIN_ASIGNAR = 'Sin trabajadores asignados'
 _ESTILOS = getSampleStyleSheet()
 ESTILO_TITULO = ParagraphStyle('titulo', parent=_ESTILOS['Title'], fontSize=16, textColor=AZUL, alignment=TA_LEFT, spaceAfter=4)
 ESTILO_SUB = ParagraphStyle('sub', parent=_ESTILOS['Normal'], fontSize=9, textColor=GRIS, spaceAfter=10)
+ESTILO_SUB_PERIODO = ParagraphStyle('sub_periodo', parent=ESTILO_SUB, fontSize=10, textColor=AZUL, spaceAfter=2)
 ESTILO_BLOQUE = ParagraphStyle('bloque', parent=_ESTILOS['Heading2'], fontSize=12, textColor=AZUL, spaceBefore=12, spaceAfter=6)
 ESTILO_AREA = ParagraphStyle('area', parent=_ESTILOS['Heading3'], fontSize=10, textColor=ACENTO, spaceBefore=8, spaceAfter=4)
 ESTILO_PUESTO = ParagraphStyle('puesto', parent=_ESTILOS['Normal'], fontSize=9, textColor=AZUL, spaceBefore=4, spaceAfter=2)
@@ -62,6 +65,11 @@ COLUMNAS_MALLA_RESTRINGIDA = [
 COLUMNAS_INASISTENCIAS = [
     ('Fecha registro', 2.8), ('Nombre', 4), ('RUT', 2.3), ('Correo', 4.5),
     ('Motivo', 5.2), ('Desde', 2), ('Hasta', 2), ('Turnos', 1.9), ('Estado', 2),
+]
+# Sin VER_DATOS_PERSONALES: sin RUT ni correo (mismo ancho total de página).
+COLUMNAS_INASISTENCIAS_RESTRINGIDA = [
+    ('Fecha registro', 3), ('Nombre', 5.5), ('Motivo', 8.6),
+    ('Desde', 2.5), ('Hasta', 2.5), ('Turnos', 2.4), ('Estado', 2.2),
 ]
 
 
@@ -100,7 +108,11 @@ def _agrupar_turnos(malla, bloque_filtro=None):
 
 
 def _asignaciones_activas(turno):
-    return [a for a in turno.asignaciones.all() if a.estado in ESTADOS_ACTIVOS]
+    """Asignaciones vigentes del turno por apellidos y nombres, sin importar tildes ni mayúsculas."""
+    activas = [a for a in turno.asignaciones.all() if a.estado in ESTADOS_ACTIVOS]
+    return sorted(activas, key=lambda a: (
+        normalizar_texto(a.id_usuario.apellidos), normalizar_texto(a.id_usuario.nombres), a.id_usuario_id,
+    ))
 
 
 def _datos_asignacion(turno, asignacion):
@@ -121,6 +133,110 @@ def _fila(datos, columnas):
     return [datos.get(nombre, '') for nombre, _ in columnas]
 
 
+def reporte_malla(malla, bloque_filtro=None, completo=True):
+    """
+    Datos del reporte de la malla (RF-19): única fuente para la vista previa
+    (JSON), el PDF y el Excel. Estructura bloques -> faenas -> puestos (turnos),
+    cada puesto con sus trabajadores asignados y cupos.
+
+    `completo=False` (sin VER_DATOS_PERSONALES) usa las columnas sin RUT ni correo.
+    """
+    columnas = columnas_malla(completo)
+    bloques = []
+    cupos = asignados = puestos = 0
+    for bloque, faenas in _agrupar_turnos(malla, bloque_filtro).items():
+        grupo_bloque = {
+            'bloque': bloque,
+            'etiqueta': _etiqueta_bloque(bloque),
+            'horario': _horario_bloque(bloque),
+            'faenas': [],
+        }
+        for faena, turnos in faenas.items():
+            grupo_faena = {'faena': faena, 'nombre': faena.nombre, 'area': _area_de(faena), 'puestos': []}
+            for turno in turnos:
+                activas = _asignaciones_activas(turno)
+                grupo_faena['puestos'].append({
+                    'turno': turno,
+                    'puesto': turno.id_puesto.nombre_puesto,
+                    'maquina': turno.id_maquinaria_req.nombre_maquinaria if turno.id_maquinaria_req else None,
+                    'cupos': turno.cupos,
+                    'asignados': len(activas),
+                    'datos': [_datos_asignacion(turno, a) for a in activas],
+                })
+                puestos += 1
+                cupos += turno.cupos
+                # Un puesto sobreasignado no compensa otro sin cubrir.
+                asignados += min(len(activas), turno.cupos)
+            grupo_bloque['faenas'].append(grupo_faena)
+        bloques.append(grupo_bloque)
+
+    resumen = {
+        'puestos': puestos,
+        'cupos': cupos,
+        'asignados': asignados,
+        'sin_cubrir': cupos - asignados,
+    }
+    return {
+        'malla': malla,
+        'bloque': bloque_filtro,
+        'columnas': columnas,
+        'bloques': bloques,
+        'resumen': resumen,
+        # Líneas de encabezado comunes al PDF y al Excel.
+        'titulo': f'Horario de turnos · {malla.fecha:%d-%m-%Y}',
+        'linea_estado': f'Estado de la malla: {malla.get_estado_display()}' + (
+            f' · Bloque: {ETIQUETA_BLOQUE.get(bloque_filtro, bloque_filtro)}' if bloque_filtro else ''),
+        'linea_resumen': (
+            f"Puestos: {resumen['puestos']} · Cupos: {resumen['cupos']} · "
+            f"Asignados: {resumen['asignados']} · Sin cubrir: {resumen['sin_cubrir']}"
+        ),
+    }
+
+
+def json_malla(malla, bloque_filtro=None, completo=True):
+    """Vista previa del reporte de malla: mismos grupos, columnas y filas que el PDF y el Excel."""
+    reporte = reporte_malla(malla, bloque_filtro, completo)
+    nombres = [nombre for nombre, _ in reporte['columnas']]
+    return {
+        'malla': {
+            'id_malla': malla.pk, 'fecha': malla.fecha.isoformat(),
+            'estado': malla.estado, 'estado_texto': malla.get_estado_display(),
+        },
+        'bloque': bloque_filtro,
+        'resumen': reporte['resumen'],
+        'columnas': nombres,
+        'bloques': [
+            {
+                'nombre_bloque': b['bloque'].nombre_bloque,
+                'etiqueta': b['etiqueta'],
+                'horario': b['horario'],
+                'faenas': [
+                    {
+                        'nombre': f['nombre'],
+                        'area': f['area'] or None,
+                        'puestos': [
+                            {
+                                'id_turno': p['turno'].pk,
+                                'puesto': p['puesto'],
+                                'maquina': p['maquina'],
+                                'cupos': p['cupos'],
+                                'asignados': p['asignados'],
+                                'trabajadores': [
+                                    {nombre: datos.get(nombre, '') for nombre in nombres}
+                                    for datos in p['datos']
+                                ],
+                            }
+                            for p in f['puestos']
+                        ],
+                    }
+                    for f in b['faenas']
+                ],
+            }
+            for b in reporte['bloques']
+        ],
+    }
+
+
 def _etiqueta_bloque(bloque):
     return ETIQUETA_BLOQUE.get(bloque.nombre_bloque, bloque.nombre_bloque)
 
@@ -129,19 +245,44 @@ def _horario_bloque(bloque):
     return f'{bloque.hora_inicio:%H:%M} a {bloque.hora_termino:%H:%M}'
 
 
+def _cruza_rango(desde, hasta):
+    """Condición: el período [fecha_inicio, fecha_fin] del aviso se cruza con [desde, hasta]."""
+    return Q(fecha_inicio__lte=hasta) & (
+        Q(fecha_fin__gte=desde) | Q(fecha_fin__isnull=True, fecha_inicio__gte=desde)
+    )
+
+
 def inasistencias_en_rango(desde, hasta, estado=None):
     """Avisos cuyo período [fecha_inicio, fecha_fin] se cruza con [desde, hasta]."""
     qs = (
         NotificacionInasistencia.objects
         .select_related('id_usuario')
         .prefetch_related('bloques')
-        .filter(fecha_inicio__lte=hasta)
-        .filter(Q(fecha_fin__gte=desde) | Q(fecha_fin__isnull=True, fecha_inicio__gte=desde))
+        .filter(_cruza_rango(desde, hasta))
         .order_by('fecha_inicio', 'id_notificacion')
     )
     if estado:
         qs = qs.filter(estado=estado)
     return list(qs)
+
+
+def pendientes_fuera_del_periodo(desde, hasta):
+    """
+    Avisos pendientes que NO se cruzan con [desde, hasta], para que la bandeja
+    avise que hay trabajo fuera del período. Devuelve la cantidad y el período
+    mínimo que los incluye a todos (para "Ampliar período").
+    """
+    fuera = NotificacionInasistencia.objects.filter(
+        estado=NotificacionInasistencia.PENDIENTE,
+    ).exclude(_cruza_rango(desde, hasta))
+    fechas = list(fuera.values_list('fecha_inicio', 'fecha_fin'))
+    if not fechas:
+        return {'cantidad': 0, 'desde_mas_antiguo': None, 'hasta_mas_reciente': None}
+    return {
+        'cantidad': len(fechas),
+        'desde_mas_antiguo': min(inicio for inicio, _ in fechas).isoformat(),
+        'hasta_mas_reciente': max(fin or inicio for inicio, fin in fechas).isoformat(),
+    }
 
 
 def _datos_inasistencia(n):
@@ -156,6 +297,92 @@ def _datos_inasistencia(n):
         'Hasta': n.fecha_fin or n.fecha_inicio,
         'Turnos': texto_turnos_aviso(n),
         'Estado': n.get_estado_display(),
+    }
+
+
+def reporte_inasistencias(desde, hasta, estado=None, completo=True):
+    """
+    Datos del reporte de inasistencias (RF-20, RF-21): única fuente para la vista
+    previa (JSON), el PDF y el Excel, así los tres muestran exactamente lo mismo.
+
+    `completo=False` (sin VER_DATOS_PERSONALES) quita RUT y correo.
+    El resumen cuenta las filas del reporte, es decir, ya filtradas por estado.
+    """
+    registros = inasistencias_en_rango(desde, hasta, estado)
+    columnas = COLUMNAS_INASISTENCIAS if completo else COLUMNAS_INASISTENCIAS_RESTRINGIDA
+    por_estado = {clave: 0 for clave, _ in NotificacionInasistencia.ESTADOS}
+    for n in registros:
+        por_estado[n.estado] = por_estado.get(n.estado, 0) + 1
+    periodo = f'{desde:%d-%m-%Y} al {hasta:%d-%m-%Y}'
+    estado_texto = dict(NotificacionInasistencia.ESTADOS).get(estado) if estado else None
+    resumen = {
+        'total': len(registros),
+        'aprobados': por_estado[NotificacionInasistencia.APROBADO],
+        'pendientes': por_estado[NotificacionInasistencia.PENDIENTE],
+        'rechazados': por_estado[NotificacionInasistencia.RECHAZADO],
+    }
+    return {
+        'desde': desde,
+        'hasta': hasta,
+        'periodo': periodo,
+        'estado': estado,
+        'estado_texto': estado_texto,
+        'columnas': columnas,
+        'registros': registros,
+        'datos': [_datos_inasistencia(n) for n in registros],
+        'resumen': resumen,
+        # Líneas de encabezado comunes al PDF y al Excel.
+        'linea_periodo': f'Período: {periodo}' + (f' · Estado: {estado_texto}' if estado_texto else ''),
+        'linea_resumen': (
+            f"Total de avisos: {resumen['total']} · Aprobados: {resumen['aprobados']} · "
+            f"Pendientes: {resumen['pendientes']} · Rechazados: {resumen['rechazados']}"
+        ),
+    }
+
+
+def _valor_json(valor):
+    if valor is None:
+        return None
+    if hasattr(valor, 'isoformat'):
+        return valor.isoformat()
+    return valor
+
+
+def _datos_aviso(n, completo, request=None):
+    """Lo que la bandeja necesita para actuar sobre la fila (no va al PDF ni al Excel)."""
+    url = None
+    if n.url_adjunto:
+        # Igual que el serializer de avisos: URL absoluta si hay request.
+        url = request.build_absolute_uri(n.url_adjunto.url) if request else n.url_adjunto.url
+    return {
+        'estado': n.estado,
+        'url_adjunto': url,
+        'telefono': n.id_usuario.telefono if completo else None,
+    }
+
+
+def json_inasistencias(desde, hasta, estado=None, completo=True, request=None):
+    """
+    Vista previa en pantalla (Reportes y bandeja de inasistencias): mismas filas y
+    columnas que el PDF y el Excel, más el bloque `aviso` de cada fila para las
+    acciones de la bandeja y los pendientes que quedan fuera del período.
+    """
+    reporte = reporte_inasistencias(desde, hasta, estado, completo)
+    nombres = [nombre for nombre, _ in reporte['columnas']]
+    return {
+        'periodo': {'desde': desde.isoformat(), 'hasta': hasta.isoformat(), 'texto': reporte['periodo']},
+        'estado': estado,
+        'resumen': reporte['resumen'],
+        'pendientes_fuera_del_periodo': pendientes_fuera_del_periodo(desde, hasta),
+        'columnas': nombres,
+        'filas': [
+            {
+                'id_notificacion': n.pk,
+                **{nombre: _valor_json(datos.get(nombre)) for nombre in nombres},
+                'aviso': _datos_aviso(n, completo, request),
+            }
+            for n, datos in zip(reporte['registros'], reporte['datos'])
+        ],
     }
 
 
@@ -237,25 +464,27 @@ def _nombre_archivo_malla(malla, bloque_filtro, extension):
 
 
 def pdf_malla(malla, bloque_filtro=None, completo=True):
-    columnas = columnas_malla(completo)
+    reporte = reporte_malla(malla, bloque_filtro, completo)
+    columnas = reporte['columnas']
     titulo = f'Horario {malla.fecha:%d-%m-%Y}'
     elementos = [
-        Paragraph(f'Horario de turnos · {malla.fecha:%d-%m-%Y}', ESTILO_TITULO),
-        Paragraph(f'Estado de la malla: {malla.get_estado_display()}', ESTILO_SUB),
+        Paragraph(escape(reporte['titulo']), ESTILO_TITULO),
+        Paragraph(escape(reporte['linea_estado']), ESTILO_SUB_PERIODO),
+        Paragraph(escape(reporte['linea_resumen']), ESTILO_SUB),
     ]
 
-    for bloque, faenas in _agrupar_turnos(malla, bloque_filtro).items():
-        elementos.append(Paragraph(f'{_etiqueta_bloque(bloque)} · {_horario_bloque(bloque)}', ESTILO_BLOQUE))
-        for faena, turnos in faenas.items():
+    for grupo_bloque in reporte['bloques']:
+        elementos.append(Paragraph(
+            escape(f"{grupo_bloque['etiqueta']} · {grupo_bloque['horario']}"), ESTILO_BLOQUE))
+        for grupo_faena in grupo_bloque['faenas']:
             elementos.append(Paragraph(
-                ' · '.join(escape(t) for t in (faena.nombre.upper(), _area_de(faena)) if t),
+                ' · '.join(escape(t) for t in (grupo_faena['nombre'].upper(), grupo_faena['area']) if t),
                 ESTILO_AREA,
             ))
-            for turno in turnos:
-                asignaciones = _asignaciones_activas(turno)
-                filas = [_fila(_datos_asignacion(turno, a), columnas) for a in asignaciones]
+            for puesto in grupo_faena['puestos']:
+                filas = [_fila(datos, columnas) for datos in puesto['datos']]
                 encabezado = Paragraph(
-                    f'<b>{turno.id_puesto.nombre_puesto}</b> · {len(asignaciones)}/{turno.cupos} cupos',
+                    f"<b>{escape(puesto['puesto'])}</b> · {puesto['asignados']}/{puesto['cupos']} cupos",
                     ESTILO_PUESTO,
                 )
                 tabla = _tabla_pdf(columnas, filas, SIN_ASIGNAR)
@@ -267,17 +496,17 @@ def pdf_malla(malla, bloque_filtro=None, completo=True):
     )
 
 
-def pdf_inasistencias(desde, hasta, estado=None):
-    registros = inasistencias_en_rango(desde, hasta, estado)
-    filas = [_fila(_datos_inasistencia(n), COLUMNAS_INASISTENCIAS) for n in registros]
-    titulo = f'Reporte de inasistencias {desde:%d-%m-%Y} al {hasta:%d-%m-%Y}'
+def pdf_inasistencias(desde, hasta, estado=None, completo=True):
+    reporte = reporte_inasistencias(desde, hasta, estado, completo)
+    columnas = reporte['columnas']
+    filas = [_fila(datos, columnas) for datos in reporte['datos']]
+    # El pie de cada página repite el título, que incluye el período.
+    titulo = f"Reporte de inasistencias · Período: {reporte['periodo']}"
     elementos = [
         Paragraph('Reporte de inasistencias', ESTILO_TITULO),
-        Paragraph(
-            f'Rango: {desde:%d-%m-%Y} al {hasta:%d-%m-%Y} · Registros: {len(registros)}',
-            ESTILO_SUB,
-        ),
-        _tabla_pdf(COLUMNAS_INASISTENCIAS, filas, 'Sin registros en el rango'),
+        Paragraph(escape(reporte['linea_periodo']), ESTILO_SUB_PERIODO),
+        Paragraph(escape(reporte['linea_resumen']), ESTILO_SUB),
+        _tabla_pdf(columnas, filas, 'Sin avisos en el período'),
     ]
     return _respuesta(
         _construir_pdf(titulo, elementos), CONTENT_TYPE_PDF,
@@ -293,8 +522,8 @@ _XLSX_FILA_ENCABEZADO = 4
 _XLSX_FORMATO = {'fecha': 'DD-MM-YYYY', 'fecha_hora': 'DD-MM-YYYY HH:MM'}
 
 
-def _libro_xlsx(titulo_hoja, titulo, subtitulo, columnas, filas):
-    """Hoja con título (fila 1), subtítulo (fila 2) y la tabla desde la fila 4."""
+def _libro_xlsx(titulo_hoja, titulo, subtitulo, columnas, filas, nota=None):
+    """Hoja con título (fila 1), subtítulo (fila 2), nota opcional (fila 3) y la tabla desde la fila 4."""
     libro = Workbook()
     hoja = libro.active
     hoja.title = titulo_hoja
@@ -302,6 +531,9 @@ def _libro_xlsx(titulo_hoja, titulo, subtitulo, columnas, filas):
     hoja['A1'].font = Font(bold=True, size=14, color='0A1420')
     hoja['A2'] = subtitulo
     hoja['A2'].font = Font(italic=True, color='7E90A8')
+    if nota:
+        hoja['A3'] = nota
+        hoja['A3'].font = Font(color='7E90A8')
 
     for i, (nombre, ancho) in enumerate(columnas, start=1):
         celda = hoja.cell(row=_XLSX_FILA_ENCABEZADO, column=i, value=nombre)
@@ -333,39 +565,42 @@ COLUMNAS_XLSX_MALLA_PREFIJO = [
 
 
 def xlsx_malla(malla, bloque_filtro=None, completo=True):
-    columnas_persona = columnas_malla(completo)
+    reporte = reporte_malla(malla, bloque_filtro, completo)
+    columnas_persona = reporte['columnas']
     columnas = COLUMNAS_XLSX_MALLA_PREFIJO + columnas_persona
     filas = []
-    for bloque, faenas in _agrupar_turnos(malla, bloque_filtro).items():
-        for faena, turnos in faenas.items():
-            for turno in turnos:
-                asignaciones = _asignaciones_activas(turno)
+    for grupo_bloque in reporte['bloques']:
+        for grupo_faena in grupo_bloque['faenas']:
+            for puesto in grupo_faena['puestos']:
                 prefijo = [
-                    _etiqueta_bloque(bloque), _horario_bloque(bloque), faena.nombre, _area_de(faena) or None,
-                    f'{len(asignaciones)}/{turno.cupos}',
+                    grupo_bloque['etiqueta'], grupo_bloque['horario'], grupo_faena['nombre'],
+                    grupo_faena['area'] or None, f"{puesto['asignados']}/{puesto['cupos']}",
                 ]
-                if not asignaciones:
-                    vacio = {'Nombre': SIN_ASIGNAR, 'Función': turno.id_puesto.nombre_puesto}
+                if not puesto['datos']:
+                    vacio = {'Nombre': SIN_ASIGNAR, 'Función': puesto['puesto']}
                     filas.append(prefijo + _fila(vacio, columnas_persona))
-                for a in asignaciones:
-                    filas.append(prefijo + _fila(_datos_asignacion(turno, a), columnas_persona))
+                for datos in puesto['datos']:
+                    filas.append(prefijo + _fila(datos, columnas_persona))
 
     contenido = _libro_xlsx(
         'Horario',
-        f'Horario de turnos · {malla.fecha:%d-%m-%Y}',
-        f'Estado de la malla: {malla.get_estado_display()}',
+        reporte['titulo'],
+        reporte['linea_estado'],
         columnas, filas,
+        nota=reporte['linea_resumen'],
     )
     return _respuesta(contenido, CONTENT_TYPE_XLSX, _nombre_archivo_malla(malla, bloque_filtro, 'xlsx'))
 
 
-def xlsx_inasistencias(desde, hasta, estado=None):
-    registros = inasistencias_en_rango(desde, hasta, estado)
-    filas = [_fila(_datos_inasistencia(n), COLUMNAS_INASISTENCIAS) for n in registros]
+def xlsx_inasistencias(desde, hasta, estado=None, completo=True):
+    reporte = reporte_inasistencias(desde, hasta, estado, completo)
+    columnas = reporte['columnas']
+    filas = [_fila(datos, columnas) for datos in reporte['datos']]
     contenido = _libro_xlsx(
         'Inasistencias',
         'Reporte de inasistencias',
-        f'Rango: {desde:%d-%m-%Y} al {hasta:%d-%m-%Y} · Registros: {len(registros)}',
-        COLUMNAS_INASISTENCIAS, filas,
+        reporte['linea_periodo'],
+        columnas, filas,
+        nota=reporte['linea_resumen'],
     )
     return _respuesta(contenido, CONTENT_TYPE_XLSX, f'inasistencias_{desde}_{hasta}.xlsx')

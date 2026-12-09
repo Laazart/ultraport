@@ -7,6 +7,8 @@ import horarioService from '../../services/horario';
 import { mensajeError } from '../../services/api';
 import BotonCargando from '../../components/BotonCargando';
 import ModalConfirmacion from '../../components/ModalConfirmacion';
+import PanelReporteInasistencias from '../../components/reporteInasistencias/PanelReporteInasistencias';
+import { rangoDeFila, ultimoDiaDelMesISO } from '../../components/reporteInasistencias/formato';
 import '../home/home.css';
 import './notificarInasistencia.css';
 
@@ -307,49 +309,32 @@ const PanelConflictos = ({ resultado, puedePlanificar, onCerrar }) => {
   );
 };
 
+// Bandeja del encargado: el mismo panel del reporte de inasistencias (filtros,
+// resumen, tabla y descargas) con las acciones de aprobar, rechazar y volver a
+// pendiente en cada fila. Al cambiar un estado se actualizan la fila y el resumen.
 const VistaEncargado = ({ puedePlanificar }) => {
-  const [filtro, setFiltro] = useState('pendiente');
-  const [avisos, setAvisos] = useState([]);
-  const [cargando, setCargando] = useState(true);
   const [actualizando, setActualizando] = useState(null);
-  // Cambio pendiente de confirmar: { aviso, estado } o null.
+  // Cambio pendiente de confirmar: { fila, estado, api } o null.
   const [porConfirmar, setPorConfirmar] = useState(null);
   const [error, setError] = useState('');
   // Último aviso aprobado con conflictos: { aviso, conflictos } o null.
   const [conflictos, setConflictos] = useState(null);
 
-  const cargar = useCallback(async () => {
-    setCargando(true);
-    setError('');
-    try {
-      setAvisos(await inasistenciasService.listar(filtro));
-    } catch (err) {
-      setError(mensajeError(err, 'No se pudieron cargar los avisos.'));
-    } finally {
-      setCargando(false);
-    }
-  }, [filtro]);
-
-  useEffect(() => {
-    cargar();
-  }, [cargar]);
-
-  const handleEstado = async (aviso, estado) => {
-    if (estado === aviso.estado) return;
-    setActualizando({ id: aviso.id_notificacion, estado });
+  // api = { aplicarCambioEstado, recargar } del panel.
+  const handleEstado = async (fila, estado, api) => {
+    if (estado === fila.aviso.estado) return;
+    setActualizando({ id: fila.id_notificacion, estado });
     setError('');
     setConflictos(null);
     try {
       const { conflictos: lista = [], ...actualizado } = await inasistenciasService.cambiarEstado(
-        aviso.id_notificacion,
+        fila.id_notificacion,
         estado,
       );
       if (lista.length > 0) setConflictos({ aviso: actualizado, conflictos: lista });
-      setAvisos((lista) =>
-        lista
-          .map((a) => (a.id_notificacion === actualizado.id_notificacion ? actualizado : a))
-          .filter((a) => !filtro || a.estado === filtro),
-      );
+      // Al instante en pantalla; luego se confirma con el servidor sin mostrar "Cargando".
+      api.aplicarCambioEstado(fila.id_notificacion, actualizado.estado);
+      api.recargar({ silencioso: true });
     } catch (err) {
       setError(mensajeError(err, 'No se pudo actualizar el estado.'));
     } finally {
@@ -357,19 +342,64 @@ const VistaEncargado = ({ puedePlanificar }) => {
     }
   };
 
-  const pedirConfirmacion = (aviso, estado) => {
-    if (estado === aviso.estado) return;
-    setPorConfirmar({ aviso, estado });
+  const pedirConfirmacion = (fila, estado, api) => {
+    if (estado === fila.aviso.estado) return;
+    setPorConfirmar({ fila, estado, api });
   };
 
   const cancelarConfirmacion = useCallback(() => setPorConfirmar(null), []);
 
   const confirmarCambio = async () => {
-    await handleEstado(porConfirmar.aviso, porConfirmar.estado);
+    await handleEstado(porConfirmar.fila, porConfirmar.estado, porConfirmar.api);
     setPorConfirmar(null);
   };
 
   const confirmacion = porConfirmar && CONFIRMACIONES[porConfirmar.estado];
+
+  // Nombre con el teléfono debajo (solo si el backend lo entrega).
+  const renderCelda = (columna, fila) => {
+    if (columna !== 'Nombre') return undefined;
+    return (
+      <>
+        <div>{fila.Nombre}</div>
+        {fila.aviso.telefono && (
+          <div className="ina-muted">
+            <i className="bi bi-telephone"></i> {fila.aviso.telefono}
+          </div>
+        )}
+      </>
+    );
+  };
+
+  const renderExtras = (fila, api) => {
+    const enCurso = actualizando?.id === fila.id_notificacion;
+    const boton = (estado, clase, icono, titulo, alHacerClic) => (
+      <BotonCargando
+        className={`ina-accion ${clase}`}
+        cargando={enCurso && actualizando.estado === estado}
+        disabled={enCurso || fila.aviso.estado === estado}
+        textoCargando={null}
+        onClick={alHacerClic}
+        title={titulo}
+        aria-label={`${titulo}: ${fila.Nombre}`}
+      >
+        <i className={`bi ${icono}`}></i>
+      </BotonCargando>
+    );
+    return [
+      <td key="respaldo"><LinkAdjunto url={fila.aviso.url_adjunto} /></td>,
+      <td key="acciones">
+        <div className="ina-acciones">
+          {boton('aprobado', 'aprobar', 'bi-check-lg', 'Aprobar',
+            () => pedirConfirmacion(fila, 'aprobado', api))}
+          {boton('rechazado', 'rechazar', 'bi-x-lg', 'Rechazar',
+            () => pedirConfirmacion(fila, 'rechazado', api))}
+          {boton('pendiente', '', 'bi-arrow-counterclockwise', 'Volver a pendiente',
+            () => handleEstado(fila, 'pendiente', api))}
+        </div>
+      </td>,
+    ];
+  };
 
   return (
     <div className="ina-panel">
@@ -378,27 +408,14 @@ const VistaEncargado = ({ puedePlanificar }) => {
         variante={confirmacion?.variante}
         titulo={
           porConfirmar &&
-          `¿${confirmacion.verbo} el aviso de ${porConfirmar.aviso.usuario.nombres} ${porConfirmar.aviso.usuario.apellidos} del ${rangoFechas(porConfirmar.aviso)} (${textoTurnos(porConfirmar.aviso).toLowerCase()})?`
+          `¿${confirmacion.verbo} el aviso de ${porConfirmar.fila.Nombre} del ${rangoDeFila(porConfirmar.fila)} (${String(porConfirmar.fila.Turnos).toLowerCase()})?`
         }
-        mensaje={porConfirmar && `Motivo: ${porConfirmar.aviso.motivo}`}
+        mensaje={porConfirmar && `Motivo: ${porConfirmar.fila.Motivo}`}
         textoConfirmar="Confirmar"
-        cargando={Boolean(porConfirmar) && actualizando?.id === porConfirmar.aviso.id_notificacion}
+        cargando={Boolean(porConfirmar) && actualizando?.id === porConfirmar.fila.id_notificacion}
         onConfirmar={confirmarCambio}
         onCancelar={cancelarConfirmacion}
       />
-
-      <div className="ina-filtros">
-        {[{ valor: '', etiqueta: 'Todos' }, ...ESTADOS].map((e) => (
-          <button
-            key={e.valor || 'todos'}
-            type="button"
-            className={`ina-chip ${filtro === e.valor ? 'activo' : ''}`}
-            onClick={() => setFiltro(e.valor)}
-          >
-            {e.etiqueta}
-          </button>
-        ))}
-      </div>
 
       {error && <div className="alert alert-danger p-2">{error}</div>}
       {conflictos && (
@@ -409,83 +426,14 @@ const VistaEncargado = ({ puedePlanificar }) => {
         />
       )}
 
-      {cargando ? (
-        <p className="ina-muted">Cargando...</p>
-      ) : avisos.length === 0 ? (
-        <p className="ina-muted">No hay avisos en esta categoría.</p>
-      ) : (
-        <div className="table-responsive">
-          <table className="ina-tabla">
-            <thead>
-              <tr>
-                <th>Trabajador</th>
-                <th>Fechas</th>
-                <th>Turnos</th>
-                <th>Motivo</th>
-                <th>Respaldo</th>
-                <th>Enviado</th>
-                <th>Estado</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {avisos.map((a) => (
-                <tr key={a.id_notificacion}>
-                  <td>
-                    <div>{a.usuario.nombres} {a.usuario.apellidos}</div>
-                    <div className="ina-muted">{a.usuario.rut}</div>
-                    {a.usuario.telefono && (
-                      <div className="ina-muted">
-                        <i className="bi bi-telephone"></i> {a.usuario.telefono}
-                      </div>
-                    )}
-                  </td>
-                  <td className="ina-nowrap">{rangoFechas(a)}</td>
-                  <td className="ina-nowrap">{textoTurnos(a)}</td>
-                  <td className="ina-motivo">{a.motivo}</td>
-                  <td><LinkAdjunto url={a.url_adjunto} /></td>
-                  <td className="ina-nowrap">{formatearFecha(a.fecha_registro)}</td>
-                  <td><BadgeEstado estado={a.estado} /></td>
-                  <td>
-                    <div className="ina-acciones">
-                      <BotonCargando
-                        className="ina-accion aprobar"
-                        cargando={actualizando?.id === a.id_notificacion && actualizando.estado === 'aprobado'}
-                        disabled={actualizando?.id === a.id_notificacion || a.estado === 'aprobado'}
-                        textoCargando={null}
-                        onClick={() => pedirConfirmacion(a, 'aprobado')}
-                        title="Aprobar"
-                      >
-                        <i className="bi bi-check-lg"></i>
-                      </BotonCargando>
-                      <BotonCargando
-                        className="ina-accion rechazar"
-                        cargando={actualizando?.id === a.id_notificacion && actualizando.estado === 'rechazado'}
-                        disabled={actualizando?.id === a.id_notificacion || a.estado === 'rechazado'}
-                        textoCargando={null}
-                        onClick={() => pedirConfirmacion(a, 'rechazado')}
-                        title="Rechazar"
-                      >
-                        <i className="bi bi-x-lg"></i>
-                      </BotonCargando>
-                      <BotonCargando
-                        className="ina-accion"
-                        cargando={actualizando?.id === a.id_notificacion && actualizando.estado === 'pendiente'}
-                        disabled={actualizando?.id === a.id_notificacion || a.estado === 'pendiente'}
-                        textoCargando={null}
-                        onClick={() => handleEstado(a, 'pendiente')}
-                        title="Volver a pendiente"
-                      >
-                        <i className="bi bi-arrow-counterclockwise"></i>
-                      </BotonCargando>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <PanelReporteInasistencias
+        estadoInicial="pendiente"
+        hastaInicial={ultimoDiaDelMesISO()}
+        avisarPendientesFuera
+        encabezadosExtra={['Respaldo', 'Acciones']}
+        renderExtras={renderExtras}
+        renderCelda={renderCelda}
+      />
     </div>
   );
 };
