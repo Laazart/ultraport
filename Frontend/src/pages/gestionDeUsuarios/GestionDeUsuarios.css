@@ -72,7 +72,8 @@
   align-items: center;
   gap: 8px;
 }
-.up-filtro label {
+.up-filtro label,
+.up-filtro-etiqueta {
   color: #7E90A8;
   font-size: 13px;
   margin: 0;
@@ -90,6 +91,68 @@
   border-color: #F2A63D;
   box-shadow: none;
 }
+
+/* Desplegable con casillas (cargos) */
+.up-multiselect {
+  position: relative;
+}
+.up-multiselect-boton.form-select {
+  background-color: #101C2C;
+  border: 1px solid #1E3349;
+  color: #E9EEF5;
+  height: 42px;
+  border-radius: 8px;
+  min-width: 200px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.up-multiselect-boton.form-select:focus,
+.up-multiselect-boton.form-select[aria-expanded="true"] {
+  border-color: #F2A63D;
+  box-shadow: none;
+}
+.up-multiselect-boton.activo { color: #F2A63D; }
+.up-multiselect-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  min-width: 240px;
+  max-height: 300px;
+  overflow-y: auto;
+  background: #101C2C;
+  border: 1px solid #1E3349;
+  border-radius: 8px;
+  padding: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.up-multiselect-opcion {
+  padding: 6px 8px 6px 32px;
+  margin: 0;
+  border-radius: 6px;
+  color: #E9EEF5;
+}
+.up-multiselect-opcion:hover { background: rgba(242, 166, 61, 0.08); }
+.up-multiselect-opcion .form-check-label { cursor: pointer; width: 100%; }
+.up-multiselect-vacio { color: #7E90A8; font-size: 13px; padding: 6px 8px; }
+.up-multiselect-limpiar {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: none;
+  border-top: 1px solid #1E3349;
+  background: transparent;
+  color: #F2A63D;
+  font-size: 13px;
+  text-align: left;
+}
+.up-multiselect-limpiar:disabled { color: #5C6F87; cursor: not-allowed; }
+
+/* Conteo de resultados */
+.up-conteo { color: #A9B6C6; font-size: 13.5px; }
 
 /* Etiquetas de cargo en la tabla */
 .up-cargo-badge {

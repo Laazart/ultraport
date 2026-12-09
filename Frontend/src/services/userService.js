@@ -15,13 +15,19 @@ const getAuthHeaders = () => {
 const userService = {
   // Listado paginado (20 por página). Devuelve
   // { count, next, previous, results, pagina, total_paginas }.
-  // `busqueda` filtra en el servidor por nombre completo o RUT; `puesto` (cargo)
-  // y `rol` por id. Vacíos = sin filtro.
-  getUsuarios: async ({ pagina = 1, busqueda = '', puesto = '', rol = '' } = {}) => {
-    const params = { page: pagina };
-    if (busqueda.trim()) params.search = busqueda.trim();
-    if (puesto) params.puesto = puesto;
-    if (rol) params.rol = rol;
+  // Filtros en el servidor (vacíos = sin filtro):
+  // - `busqueda`: nombre completo (sin importar tildes ni mayúsculas) o RUT.
+  // - `puestos`: ids de cargo; usuarios con al menos uno.
+  // - `contrato`: id de contrato o 'ninguno' (sin contrato).
+  // - `rol`: id de rol.
+  getUsuarios: async ({ pagina = 1, busqueda = '', puestos = [], contrato = '', rol = '' } = {}) => {
+    // URLSearchParams y no un objeto: axios enviaría un arreglo como puesto[]=1,
+    // que Django no lee; así sale ?puesto=1&puesto=3.
+    const params = new URLSearchParams({ page: String(pagina) });
+    if (busqueda.trim()) params.append('search', busqueda.trim());
+    puestos.forEach((id) => params.append('puesto', String(id)));
+    if (contrato) params.append('contrato', String(contrato));
+    if (rol) params.append('rol', String(rol));
     const response = await http.get(API_URL, { ...getAuthHeaders(), params });
     return response.data;
   },
@@ -93,6 +99,9 @@ const catalogoService = {
 };
 
 const TIPOS_CONTRATO = { bono_turno: 'Bono turno', cppt: 'CPPT', eventual: 'Eventual' };
+
+// Nombre del tipo de contrato: "Bono turno", "CPPT", "Eventual".
+export const nombreTipoContrato = (contrato) => TIPOS_CONTRATO[contrato.tipo] ?? contrato.tipo;
 
 // Texto legible de un contrato: "CPPT · 7x7". Hay un contrato por tipo.
 export const etiquetaContrato = (contrato) => {

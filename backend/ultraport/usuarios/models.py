@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.contrib.auth.hashers import check_password
 from django.db import transaction
 from .historial_password import registrar_password_anterior
+from .texto import normalizar_texto
 class Rol(models.Model):
 
     id_rol = models.AutoField(primary_key=True)
@@ -97,8 +98,11 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
     id_usuario = models.AutoField(primary_key=True) 
     rut = models.CharField(max_length=12, unique=True, validators=[validar_rut_modulo_11],verbose_name="Rut")
     nombres = models.CharField(max_length=100) 
-    apellidos = models.CharField(max_length=100) 
-    correo = models.EmailField(max_length=150, unique=True) 
+    apellidos = models.CharField(max_length=100)
+    # "nombres apellidos" sin tildes y en minúsculas, para el buscador del listado.
+    # Lo calcula save(); no se edita a mano ni sale en la API.
+    nombre_busqueda = models.CharField(max_length=201, editable=False, default='', db_index=True)
+    correo = models.EmailField(max_length=150, unique=True)
     regex_celular_chile = RegexValidator(regex=r'^9\d{8}$', message="El número de celular debe tener 9 dígitos y comenzar con 9 (ej: 947492086).")
     telefono = models.CharField( max_length=9, unique=True, null=True, blank=True,validators= [regex_celular_chile])
     id_rol = models.ForeignKey(Rol, on_delete=models.SET_NULL, null=True, db_column='id_rol')  
@@ -130,6 +134,10 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
         if self.rut:
             validar_rut_modulo_11(self.rut)
             self.rut = normalizar_rut(self.rut)
+        self.nombre_busqueda = normalizar_texto(f'{self.nombres} {self.apellidos}')
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None and {'nombres', 'apellidos'} & set(update_fields):
+            kwargs['update_fields'] = {*update_fields, 'nombre_busqueda'}
         hash_anterior = getattr(self, '_hash_anterior', None)
         if hash_anterior is None:
             super().save(*args, **kwargs)
