@@ -66,6 +66,44 @@
 .up-search input { color: #E9EEF5 !important; outline: none; box-shadow: none; }
 .up-search input::placeholder { color: #7E90A8; }
 
+/* Filtros del listado (cargo, rol) */
+.up-filtro {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.up-filtro label {
+  color: #7E90A8;
+  font-size: 13px;
+  margin: 0;
+  white-space: nowrap;
+}
+.up-filtro select {
+  background-color: #101C2C;
+  border: 1px solid #1E3349;
+  color: #E9EEF5;
+  height: 42px;
+  border-radius: 8px;
+  min-width: 170px;
+}
+.up-filtro select:focus {
+  border-color: #F2A63D;
+  box-shadow: none;
+}
+
+/* Etiquetas de cargo en la tabla */
+.up-cargo-badge {
+  display: inline-block;
+  font-size: 11.5px;
+  padding: 3px 9px;
+  margin: 2px 4px 2px 0;
+  border-radius: 999px;
+  color: #F2A63D;
+  background-color: rgba(242, 166, 61, 0.1);
+  border: 1px solid rgba(242, 166, 61, 0.25);
+  white-space: nowrap;
+}
+
 /* Botón Principal */
 .btn-primary {
   background: #F2A63D; color: #0A1420;

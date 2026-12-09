@@ -2,11 +2,20 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import authService from '../../services/auth';
 import './GestionDeUsuarios.css';
-import userService from '../../services/userService';
+import userService, { catalogoService } from '../../services/userService';
 import { mensajeError } from '../../services/api';
 
 const RUTA_HOME = '/home';
 const ESPERA_BUSQUEDA_MS = 300;
+
+// Opciones del filtro por rol. Ids de usuarios/permissions.py (Roles):
+// 1 administrador, 2 encargado de planificación, 3 trabajador.
+const OPCIONES_ROL = [
+  { valor: '', etiqueta: 'Todos' },
+  { valor: '3', etiqueta: 'Trabajadores' },
+  { valor: '2', etiqueta: 'Encargados' },
+  { valor: '1', etiqueta: 'Administradores' },
+];
 
 const GestionDeUsuarios = () => {
   const [usuario] = useState(() => authService.getCurrentUser());
@@ -21,7 +30,36 @@ const GestionDeUsuarios = () => {
   // servidor, con una pequeña espera para no pedir una página por tecla.
   const [busqueda, setBusqueda] = useState('');
   const [busquedaAplicada, setBusquedaAplicada] = useState('');
+  // Filtros por id ('' = Todos). Al cambiarlos se vuelve a la página 1.
+  const [puesto, setPuesto] = useState('');
+  const [rol, setRol] = useState('');
+  const [puestosCatalogo, setPuestosCatalogo] = useState([]);
+  const [errorPuestos, setErrorPuestos] = useState('');
   const navigate = useNavigate();
+  const hayFiltros = Boolean(busquedaAplicada || puesto || rol);
+
+  useEffect(() => {
+    if (!usuario) return undefined;
+    let vigente = true;
+    catalogoService.getPuestos()
+      .then((lista) => { if (vigente) setPuestosCatalogo(lista); })
+      .catch((err) => {
+        console.error('Error al cargar los cargos:', err);
+        if (vigente) setErrorPuestos('No se pudieron cargar los cargos para filtrar.');
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [usuario]);
+
+  const cambiarPuesto = (e) => {
+    setPuesto(e.target.value);
+    setPagina(1);
+  };
+  const cambiarRol = (e) => {
+    setRol(e.target.value);
+    setPagina(1);
+  };
 
   useEffect(() => {
     if (!usuario) navigate('/login');
@@ -45,7 +83,7 @@ const GestionDeUsuarios = () => {
       setCargando(true);
       setError('');
       try {
-        const data = await userService.getUsuarios({ pagina, busqueda: busquedaAplicada });
+        const data = await userService.getUsuarios({ pagina, busqueda: busquedaAplicada, puesto, rol });
         if (!vigente) return;
         setListaUsuarios(data.results);
         setTotalUsuarios(data.count);
@@ -68,7 +106,7 @@ const GestionDeUsuarios = () => {
     return () => {
       vigente = false;
     };
-  }, [usuario, pagina, busquedaAplicada]);
+  }, [usuario, pagina, busquedaAplicada, puesto, rol]);
 
   const handleLogout = async () => {
     await authService.logout();
@@ -149,14 +187,31 @@ const GestionDeUsuarios = () => {
               onChange={(e) => setBusqueda(e.target.value)}
             />
           </div>
+          <div className="up-filtro">
+            <label htmlFor="filtro-cargo">Cargo</label>
+            <select id="filtro-cargo" className="form-select" value={puesto} onChange={cambiarPuesto}>
+              <option value="">Todos</option>
+              {puestosCatalogo.map((p) => (
+                <option key={p.id_puesto} value={String(p.id_puesto)}>{p.nombre_puesto}</option>
+              ))}
+            </select>
+          </div>
+          <div className="up-filtro">
+            <label htmlFor="filtro-rol">Rol</label>
+            <select id="filtro-rol" className="form-select" value={rol} onChange={cambiarRol}>
+              {OPCIONES_ROL.map((o) => (
+                <option key={o.valor || 'todos'} value={o.valor}>{o.etiqueta}</option>
+              ))}
+            </select>
+          </div>
           <button onClick={handleNuevoUsuario} className="btn-primary d-flex align-items-center gap-2">
             <i className="bi bi-person-plus"></i> Nuevo Usuario
           </button>
         </div>
 
-        {error && (
+        {(error || errorPuestos) && (
           <div className="alert alert-danger" style={{backgroundColor: 'rgba(226, 87, 76, 0.1)', color: '#F2867D', border: '1px solid #E2574C'}}>
-            {error}
+            {error || errorPuestos}
           </div>
         )}
 
@@ -168,6 +223,8 @@ const GestionDeUsuarios = () => {
                 <th>Nombre Completo</th>
                 <th>Correo</th>
                 <th>Telefono</th>
+                <th>Rol</th>
+                <th>Cargo</th>
                 <th>Contrato</th>
                 <th>Estado</th>
                 <th className="text-center">Acciones</th>
@@ -175,11 +232,11 @@ const GestionDeUsuarios = () => {
             </thead>
             <tbody>
               {cargando ? (
-                <tr><td colSpan="7" className="text-center py-4 text-light">Cargando usuarios...</td></tr>
+                <tr><td colSpan="9" className="text-center py-4 text-light">Cargando usuarios...</td></tr>
               ) : listaUsuarios.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="text-center py-4 text-muted">
-                    {busquedaAplicada ? 'No se encontraron usuarios.' : 'No hay usuarios registrados.'}
+                  <td colSpan="9" className="text-center py-4 text-muted">
+                    {hayFiltros ? 'No se encontraron usuarios con los filtros aplicados.' : 'No hay usuarios registrados.'}
                   </td>
                 </tr>
               ) : (
@@ -189,6 +246,14 @@ const GestionDeUsuarios = () => {
                     <td className="text-light">{u.nombres} {u.apellidos}</td>
                     <td><span className="rol-text">{u.correo}</span></td>
                     <td><span className="fw-medium">{u.telefono || <span className="text-muted">—</span>}</span></td>
+                    <td><span className="rol-text">{u.nombre_rol || <span className="text-muted">—</span>}</span></td>
+                    <td>
+                      {u.puestos?.length
+                        ? u.puestos.map((p) => (
+                          <span key={p.id_puesto} className="up-cargo-badge">{p.nombre_puesto}</span>
+                        ))
+                        : <span className="text-muted">—</span>}
+                    </td>
                     <td>{u.tipo_contrato || <span className="text-muted">Sin contrato</span>}</td>
                     <td>
                       <span className={`badge rounded-pill up-status-badge ${u.estado === 'activo' ? 'active' : 'inactive'}`}>

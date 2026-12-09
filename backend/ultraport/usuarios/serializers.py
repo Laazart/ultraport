@@ -80,10 +80,12 @@ class UsuarioSerializer(serializers.ModelSerializer):
         help_text="Número celular de Chile (9 dígitos, comenzando con 9)",
     )    
     tipo_contrato = serializers.SerializerMethodField(help_text='Tipo de contrato legible (RF-22), o null si no tiene.')
+    nombre_rol = serializers.CharField(source='id_rol.nombre_rol', read_only=True, default=None)
+    puestos = serializers.SerializerMethodField(help_text='Cargos (puestos) del usuario, por nombre (RF-22).')
 
     class Meta:
         model = Usuario
-        fields = ['id_usuario', 'rut', 'nombres', 'apellidos', 'correo','telefono', 'id_rol', 'id_contrato', 'tipo_contrato', 'estado', 'fecha_creacion', 'password',]
+        fields = ['id_usuario', 'rut', 'nombres', 'apellidos', 'correo','telefono', 'id_rol', 'nombre_rol', 'id_contrato', 'tipo_contrato', 'puestos', 'estado', 'fecha_creacion', 'password',]
         read_only_fields = ['id_usuario', 'fecha_creacion']
 
     def validate_rut(self, value):
@@ -119,6 +121,16 @@ class UsuarioSerializer(serializers.ModelSerializer):
         return value
     def get_tipo_contrato(self, obj):
         return obj.id_contrato.get_tipo_display() if obj.id_contrato else None
+
+    def get_puestos(self, obj):
+        # En el listado vienen precargados y ordenados (UsuarioViewSet.get_queryset).
+        asignados = obj.puestos.all()
+        if 'puestos' not in getattr(obj, '_prefetched_objects_cache', {}):
+            asignados = asignados.select_related('id_puesto').order_by('id_puesto__nombre_puesto')
+        return [
+            {'id_puesto': up.id_puesto_id, 'nombre_puesto': up.id_puesto.nombre_puesto}
+            for up in asignados
+        ]
 
     def validate(self, attrs):
         if not attrs.get('password'):

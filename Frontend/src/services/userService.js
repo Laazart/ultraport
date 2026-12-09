@@ -15,10 +15,13 @@ const getAuthHeaders = () => {
 const userService = {
   // Listado paginado (20 por página). Devuelve
   // { count, next, previous, results, pagina, total_paginas }.
-  // `busqueda` filtra en el servidor por nombre completo o RUT.
-  getUsuarios: async ({ pagina = 1, busqueda = '' } = {}) => {
+  // `busqueda` filtra en el servidor por nombre completo o RUT; `puesto` (cargo)
+  // y `rol` por id. Vacíos = sin filtro.
+  getUsuarios: async ({ pagina = 1, busqueda = '', puesto = '', rol = '' } = {}) => {
     const params = { page: pagina };
     if (busqueda.trim()) params.search = busqueda.trim();
+    if (puesto) params.puesto = puesto;
+    if (rol) params.rol = rol;
     const response = await http.get(API_URL, { ...getAuthHeaders(), params });
     return response.data;
   },

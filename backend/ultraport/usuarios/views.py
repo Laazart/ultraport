@@ -13,8 +13,9 @@ from .services import (
 from .permissions import Permisos, TienePermiso
 from .models import Usuario, Rol, Contrato, Puesto, TipoLicencia, Maquinaria, UsuarioPuesto, UsuarioLicencia, UsuarioMaquinaria
 from django.utils import timezone
-from django.db.models import Q, Value
+from django.db.models import Exists, OuterRef, Prefetch, Q, Value
 from django.db.models.functions import Concat
+from rest_framework.exceptions import ValidationError
 from ultraport.paginacion import PaginacionConTotales
 from .serializers import (
     PuestoSerializer, TipoLicenciaSerializer, MaquinariaSerializer,
@@ -97,12 +98,50 @@ class UsuarioViewSet(viewsets.ModelViewSet):
         queryset = (
             Usuario.objects
             .select_related('id_rol', 'id_contrato')
+            .prefetch_related(Prefetch(
+                'puestos',
+                queryset=UsuarioPuesto.objects.select_related('id_puesto').order_by('id_puesto__nombre_puesto'),
+            ))
             # id_usuario desempata: el orden debe ser total para paginar sin saltos.
             .order_by('apellidos', 'nombres', 'id_usuario')
         )
         if self.action == 'list':
             queryset = self._filtrar_busqueda(queryset)
+            queryset = self._filtrar_puesto(queryset)
+            queryset = self._filtrar_rol(queryset)
         return queryset
+
+    def _id_de_parametro(self, nombre, modelo, mensaje):
+        """
+        Lee ?<nombre>=<id>. None si falta o viene vacío; 400 si no es un entero
+        positivo o no existe en `modelo`.
+        """
+        valor = self.request.query_params.get(nombre, '').strip()
+        if not valor:
+            return None
+        # isascii: isdigit() acepta '²' y otros dígitos Unicode que int() no convierte.
+        # len <= 9: un número más largo desbordaría el entero de la BD (500 en vez de 400).
+        if not (valor.isascii() and valor.isdigit()) or len(valor) > 9 or int(valor) <= 0 \
+                or not modelo.objects.filter(pk=int(valor)).exists():
+            raise ValidationError({nombre: [mensaje]})
+        return int(valor)
+
+    def _filtrar_puesto(self, queryset):
+        """?puesto=<id> (cargo, RF-22): usuarios que tienen ese puesto asignado."""
+        id_puesto = self._id_de_parametro('puesto', Puesto, 'El cargo indicado no existe.')
+        if id_puesto is None:
+            return queryset
+        # Exists y no un join: un usuario aparece una sola vez y se mantiene el orden.
+        return queryset.filter(Exists(
+            UsuarioPuesto.objects.filter(id_usuario=OuterRef('pk'), id_puesto=id_puesto)
+        ))
+
+    def _filtrar_rol(self, queryset):
+        """?rol=<id>: usuarios con ese rol (1 administrador, 2 encargado, 3 trabajador)."""
+        id_rol = self._id_de_parametro('rol', Rol, 'El rol indicado no existe.')
+        if id_rol is None:
+            return queryset
+        return queryset.filter(id_rol=id_rol)
 
     def _filtrar_busqueda(self, queryset):
         """?search= filtra por nombre completo o RUT (con o sin puntos)."""
