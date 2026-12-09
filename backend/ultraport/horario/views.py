@@ -25,7 +25,7 @@ from .services import (
     agregar_puesto, cambiar_cupos, crear_faena, editar_faena, eliminar_faena, mover_faena, quitar_puesto,
     crear_inasistencia, cambiar_estado_inasistencia, conflictos_de_aviso,
 )
-from .reportes import json_inasistencias, pdf_inasistencias, pdf_malla, xlsx_inasistencias, xlsx_malla
+from .reportes import json_inasistencias, json_malla, pdf_inasistencias, pdf_malla, xlsx_inasistencias, xlsx_malla
 class MisAvisosView(generics.ListCreateAPIView):
     serializer_class = NotificacionInasistenciaSerializer
     permission_classes = [IsAuthenticated, TienePermiso]
@@ -334,6 +334,11 @@ class MallasPublicadasView(APIView):
 
 
 class ReporteMallaView(APIView):
+    """
+    RF-19: reporte de una malla publicada (?bloque= opcional).
+    formato 'json' es la vista previa en pantalla; 'pdf' y 'xlsx' los archivos.
+    Los tres usan reportes.reporte_malla, así nunca difieren.
+    """
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.REPORTES_EXPORTACION
     formato = 'pdf'
@@ -345,12 +350,17 @@ class ReporteMallaView(APIView):
                 {'detail': 'Solo se puede exportar una malla publicada.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        bloque = request.query_params.get('bloque', '').strip() or None
+        if bloque is not None and not BloqueTurno.objects.filter(nombre_bloque=bloque).exists():
+            return Response(
+                {'detail': 'El bloque indicado no existe. Usa primer_turno, segundo_turno o tercer_turno.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        completo = tiene_permiso(request.user, Permisos.VER_DATOS_PERSONALES)
+        if self.formato == 'json':
+            return Response(json_malla(malla, bloque, completo=completo))
         generar = xlsx_malla if self.formato == 'xlsx' else pdf_malla
-        return generar(
-            malla,
-            request.query_params.get('bloque') or None,
-            completo=tiene_permiso(request.user, Permisos.VER_DATOS_PERSONALES),
-        )
+        return generar(malla, bloque, completo=completo)
 
 
 class ReporteInasistenciasView(APIView):

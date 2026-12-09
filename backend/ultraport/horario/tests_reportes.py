@@ -3,6 +3,7 @@
 PDF y Excel. Para buscar texto en el PDF se desactiva la compresión de
 ReportLab (las celdas quedan como texto plano en el flujo de la página).
 """
+import json
 from datetime import date
 from io import BytesIO
 from itertools import count
@@ -16,7 +17,7 @@ from usuarios.permissions import Roles
 from usuarios.tests import contrato_de_tipo
 from usuarios.validar_rut import calcular_digito_verificador
 from .models import Area, Asignacion, BloqueTurno, Malla, NotificacionInasistencia, Turno
-from .reportes import CONTENT_TYPE_PDF, CONTENT_TYPE_XLSX
+from .reportes import CONTENT_TYPE_PDF, CONTENT_TYPE_XLSX, SIN_ASIGNAR
 from .fabricas_test import faena_de, turno_de
 
 FECHA = date(2026, 11, 20)
@@ -206,6 +207,197 @@ class ReporteMallaTests(_BaseReportes):
         self.assertEqual([m['id_malla'] for m in resp.data], [self.malla.pk])
         # El administrador sigue sin poder planificar.
         self.assertEqual(self._get(self.admin, '/api/mallas/').status_code, 403)
+
+
+class VistaPreviaMallaTests(_BaseReportes):
+    """RF-19: vista previa en pantalla con los mismos datos que el PDF y el Excel."""
+
+    RESUMEN_COMPLETO = 'Puestos: 3 · Cupos: 4 · Asignados: 3 · Sin cubrir: 1'
+
+    def setUp(self):
+        super().setUp()
+        self.malla = Malla.objects.create(fecha=FECHA, estado=Malla.Estados.PUBLICADA)
+        area = Area.objects.create(nombre_area='Muelle vista')
+        bloques = {b.orden_secuencia: b for b in BloqueTurno.objects.all()}
+        operador = Puesto.objects.create(nombre_puesto='Operador vista')
+        # 1° turno: 3 asignados en 2 cupos (el exceso no tapa el puesto sin cubrir).
+        turno = turno_de(self.malla, bloques[1], operador, area=area, cupos=2)
+        self.alvarez = self._usuario(Roles.TRABAJADOR, 'alvarez', 'Zoe', 'Álvarez')
+        for usuario in (self.trabajador, self.alvarez, self.companero):
+            Asignacion.objects.create(
+                id_turno=turno, id_usuario=usuario, estado=Asignacion.Estados.CONFIRMADO)
+        # 2° turno: puesto sin nadie.
+        turno_de(self.malla, bloques[2], Puesto.objects.create(nombre_puesto='Portalonero vista'))
+        # 3° turno: un cupo cubierto.
+        self.nocturno = self._usuario(Roles.TRABAJADOR, 'nocturno', 'Pedro', 'Nocturno')
+        Asignacion.objects.create(
+            id_turno=turno_de(self.malla, bloques[3], operador, area=area),
+            id_usuario=self.nocturno, estado=Asignacion.Estados.CONFIRMADO)
+
+    def _url(self, formato, pk=None):
+        return f'/api/reportes/malla/{pk or self.malla.pk}/{formato}/'
+
+    @staticmethod
+    def _filas_desde_json(data):
+        """Las filas que debería tener el Excel, armadas solo con la vista previa."""
+        filas = []
+        for b in data['bloques']:
+            for f in b['faenas']:
+                for p in f['puestos']:
+                    prefijo = [b['etiqueta'], b['horario'], f['nombre'], f['area'], f"{p['asignados']}/{p['cupos']}"]
+                    trabajadores = p['trabajadores'] or [{'Nombre': SIN_ASIGNAR, 'Función': p['puesto']}]
+                    for t in trabajadores:
+                        filas.append(prefijo + [t.get(c, '') for c in data['columnas']])
+        return [['' if v is None else str(v) for v in fila] for fila in filas]
+
+    @staticmethod
+    def _filas_xlsx(resp):
+        hoja = load_workbook(BytesIO(resp.content)).active
+        return [
+            ['' if v is None else str(v) for v in fila]
+            for fila in hoja.iter_rows(min_row=5, values_only=True)
+        ]
+
+    @staticmethod
+    def _nombres_json(data):
+        return [
+            t['Nombre'] for b in data['bloques'] for f in b['faenas']
+            for p in f['puestos'] for t in p['trabajadores']
+        ]
+
+    # ---------------------------------------------------------------- misma fuente
+
+    def test_json_coincide_con_las_filas_del_excel(self):
+        for bloque in (None, 'primer_turno', 'segundo_turno'):
+            with self.subTest(bloque=bloque):
+                params = {'bloque': bloque} if bloque else {}
+                data = self._get(self.encargado, self._url('datos'), **params).data
+                resp = self._get(self.encargado, self._url('xlsx'), **params)
+                self.assertEqual(
+                    _encabezado_xlsx(resp), ['Bloque', 'Horario', 'Faena', 'Área', 'Cupos', *data['columnas']])
+                self.assertEqual(self._filas_desde_json(data), self._filas_xlsx(resp))
+
+    def test_json_y_pdf_muestran_los_mismos_puestos_y_trabajadores(self):
+        for bloque, ausentes in ((None, []), ('primer_turno', [b'Pedro', b'Portalonero vista'])):
+            with self.subTest(bloque=bloque):
+                params = {'bloque': bloque} if bloque else {}
+                data = self._get(self.encargado, self._url('datos'), **params).data
+                with _sin_compresion():
+                    pdf = self._get(self.encargado, self._url('pdf'), **params).content
+                for b in data['bloques']:
+                    for f in b['faenas']:
+                        for p in f['puestos']:
+                            self.assertIn(p['puesto'].encode(), pdf)
+                            for t in p['trabajadores']:
+                                self.assertIn(t['Nombre'].split()[0].encode(), pdf)
+                                self.assertIn(t['RUT'].encode(), pdf)
+                for texto in ausentes:
+                    self.assertNotIn(texto, pdf)
+
+    def test_json_agrupa_bloque_faena_y_puesto(self):
+        data = self._get(self.encargado, self._url('datos')).data
+        self.assertEqual(data['malla'], {
+            'id_malla': self.malla.pk, 'fecha': FECHA.isoformat(),
+            'estado': Malla.Estados.PUBLICADA, 'estado_texto': self.malla.get_estado_display(),
+        })
+        self.assertEqual(
+            [b['nombre_bloque'] for b in data['bloques']], ['primer_turno', 'segundo_turno', 'tercer_turno'])
+        primero = data['bloques'][0]
+        self.assertEqual([(f['nombre'], f['area']) for f in primero['faenas']], [('Muelle vista', 'Muelle vista')])
+        puesto = primero['faenas'][0]['puestos'][0]
+        self.assertEqual((puesto['puesto'], puesto['cupos'], puesto['asignados']), ('Operador vista', 2, 3))
+        vacio = data['bloques'][1]['faenas'][0]
+        self.assertIsNone(vacio['area'])
+        self.assertEqual(vacio['puestos'][0]['trabajadores'], [])
+
+    # ---------------------------------------------------------------- resumen
+
+    def test_resumen_de_cupos_en_json_pdf_y_excel(self):
+        data = self._get(self.encargado, self._url('datos')).data
+        self.assertEqual(data['resumen'], {'puestos': 3, 'cupos': 4, 'asignados': 3, 'sin_cubrir': 1})
+        hoja = load_workbook(BytesIO(self._get(self.encargado, self._url('xlsx')).content)).active
+        self.assertEqual(hoja['A3'].value, self.RESUMEN_COMPLETO)
+        with _sin_compresion():
+            pdf = self._get(self.encargado, self._url('pdf')).content
+        for texto in (b'Puestos: 3', b'Cupos: 4', b'Asignados: 3', b'Sin cubrir: 1'):
+            self.assertIn(texto, pdf)
+
+    def test_resumen_respeta_el_filtro_por_bloque(self):
+        data = self._get(self.encargado, self._url('datos'), bloque='primer_turno').data
+        self.assertEqual(data['bloque'], 'primer_turno')
+        self.assertEqual(data['resumen'], {'puestos': 1, 'cupos': 2, 'asignados': 2, 'sin_cubrir': 0})
+        hoja = load_workbook(
+            BytesIO(self._get(self.encargado, self._url('xlsx'), bloque='primer_turno').content)).active
+        self.assertEqual(hoja['A3'].value, 'Puestos: 1 · Cupos: 2 · Asignados: 2 · Sin cubrir: 0')
+
+    # ---------------------------------------------------------------- orden
+
+    def test_trabajadores_ordenados_por_apellido_sin_importar_tildes(self):
+        esperado = ['Zoe Álvarez', 'Carla Muñoz', 'Juan Pérez']
+        data = self._get(self.encargado, self._url('datos'), bloque='primer_turno').data
+        self.assertEqual(self._nombres_json(data), esperado)
+        filas = self._filas_xlsx(self._get(self.encargado, self._url('xlsx'), bloque='primer_turno'))
+        indice = _encabezado_xlsx(self._get(self.encargado, self._url('xlsx'))).index('Nombre')
+        self.assertEqual([f[indice] for f in filas], esperado)
+        with _sin_compresion():
+            pdf = self._get(self.encargado, self._url('pdf'), bloque='primer_turno').content
+        posiciones = [pdf.find(t) for t in (b'Zoe', b'Carla', b'Juan')]
+        self.assertNotIn(-1, posiciones)
+        self.assertEqual(posiciones, sorted(posiciones))
+
+    # ---------------------------------------------------------------- permisos y datos personales
+
+    def test_encargado_y_admin_ven_rut_y_correo(self):
+        for usuario in (self.encargado, self.admin):
+            with self.subTest(usuario=usuario.correo):
+                resp = self._get(usuario, self._url('datos'))
+                self.assertEqual(resp.status_code, 200)
+                self.assertIn('RUT', resp.data['columnas'])
+                self.assertIn('Correo', resp.data['columnas'])
+                contenido = json.dumps(resp.data, ensure_ascii=False)
+                self.assertIn(self.companero.rut, contenido)
+                self.assertIn(self.companero.correo, contenido)
+
+    def test_trabajador_ve_la_malla_sin_rut_ni_correo_en_ningun_formato(self):
+        resp = self._get(self.trabajador, self._url('datos'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn('RUT', resp.data['columnas'])
+        self.assertNotIn('Correo', resp.data['columnas'])
+        contenido = json.dumps(resp.data, ensure_ascii=False)
+        self.assertIn('Carla Muñoz', contenido)
+        textos = ' '.join(_textos_xlsx(self._get(self.trabajador, self._url('xlsx'))))
+        with _sin_compresion():
+            pdf = self._get(self.trabajador, self._url('pdf')).content
+        for u in (self.companero, self.alvarez, self.nocturno, self.trabajador):
+            for dato in (u.rut, u.correo):
+                self.assertNotIn(dato, contenido)
+                self.assertNotIn(dato, textos)
+                self.assertNotIn(dato.encode(), pdf)
+
+    def test_sin_sesion_responde_401(self):
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(self._url('datos')).status_code, 401)
+
+    # ---------------------------------------------------------------- errores
+
+    def test_malla_inexistente_responde_404(self):
+        self.assertEqual(self._get(self.encargado, self._url('datos', 999999)).status_code, 404)
+
+    def test_malla_borrador_responde_400(self):
+        borrador = Malla.objects.create(fecha=date(2026, 11, 21))
+        self.assertEqual(self._get(self.encargado, self._url('datos', borrador.pk)).status_code, 400)
+
+    def test_bloque_invalido_responde_400_en_los_tres_formatos(self):
+        for formato in ('datos', 'pdf', 'xlsx'):
+            with self.subTest(formato=formato):
+                resp = self._get(self.encargado, self._url(formato), bloque='cuarto_turno')
+                self.assertEqual(resp.status_code, 400)
+                self.assertIn('bloque', resp.data['detail'])
+
+    def test_bloque_vacio_equivale_a_todos(self):
+        data = self._get(self.encargado, self._url('datos'), bloque='').data
+        self.assertIsNone(data['bloque'])
+        self.assertEqual(len(data['bloques']), 3)
 
 
 class ReporteInasistenciasTests(_BaseReportes):

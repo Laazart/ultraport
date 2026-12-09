@@ -41,6 +41,17 @@ const horarioService = {
     return response.data;
   },
 
+  // Vista previa del reporte de una malla publicada (RF-19): mismos datos que el
+  // PDF y el Excel. Devuelve { malla, bloque, resumen, columnas, bloques }.
+  previsualizarMalla: async (idMalla, { bloque } = {}) => {
+    const response = await http.get(`${API_URL}reportes/malla/${idMalla}/datos/`, {
+      ...getAuthHeaders(),
+      params: bloque ? { bloque } : {},
+      timeout: TIMEOUT_ARCHIVOS_MS,
+    });
+    return response.data;
+  },
+
   // Solo lectura: mallas publicadas exportables (no requiere permiso de planificar).
   listarMallasPublicadas: async () => {
     const response = await http.get(`${API_URL}reportes/mallas/`, getAuthHeaders());

@@ -22,6 +22,8 @@ from reportlab.platypus import (
     KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
 )
 
+from usuarios.texto import normalizar_texto
+
 from .models import ESTADOS_ACTIVOS, NotificacionInasistencia
 from .serializers import texto_turnos_aviso
 
@@ -106,7 +108,11 @@ def _agrupar_turnos(malla, bloque_filtro=None):
 
 
 def _asignaciones_activas(turno):
-    return [a for a in turno.asignaciones.all() if a.estado in ESTADOS_ACTIVOS]
+    """Asignaciones vigentes del turno por apellidos y nombres, sin importar tildes ni mayúsculas."""
+    activas = [a for a in turno.asignaciones.all() if a.estado in ESTADOS_ACTIVOS]
+    return sorted(activas, key=lambda a: (
+        normalizar_texto(a.id_usuario.apellidos), normalizar_texto(a.id_usuario.nombres), a.id_usuario_id,
+    ))
 
 
 def _datos_asignacion(turno, asignacion):
@@ -125,6 +131,110 @@ def _datos_asignacion(turno, asignacion):
 
 def _fila(datos, columnas):
     return [datos.get(nombre, '') for nombre, _ in columnas]
+
+
+def reporte_malla(malla, bloque_filtro=None, completo=True):
+    """
+    Datos del reporte de la malla (RF-19): única fuente para la vista previa
+    (JSON), el PDF y el Excel. Estructura bloques -> faenas -> puestos (turnos),
+    cada puesto con sus trabajadores asignados y cupos.
+
+    `completo=False` (sin VER_DATOS_PERSONALES) usa las columnas sin RUT ni correo.
+    """
+    columnas = columnas_malla(completo)
+    bloques = []
+    cupos = asignados = puestos = 0
+    for bloque, faenas in _agrupar_turnos(malla, bloque_filtro).items():
+        grupo_bloque = {
+            'bloque': bloque,
+            'etiqueta': _etiqueta_bloque(bloque),
+            'horario': _horario_bloque(bloque),
+            'faenas': [],
+        }
+        for faena, turnos in faenas.items():
+            grupo_faena = {'faena': faena, 'nombre': faena.nombre, 'area': _area_de(faena), 'puestos': []}
+            for turno in turnos:
+                activas = _asignaciones_activas(turno)
+                grupo_faena['puestos'].append({
+                    'turno': turno,
+                    'puesto': turno.id_puesto.nombre_puesto,
+                    'maquina': turno.id_maquinaria_req.nombre_maquinaria if turno.id_maquinaria_req else None,
+                    'cupos': turno.cupos,
+                    'asignados': len(activas),
+                    'datos': [_datos_asignacion(turno, a) for a in activas],
+                })
+                puestos += 1
+                cupos += turno.cupos
+                # Un puesto sobreasignado no compensa otro sin cubrir.
+                asignados += min(len(activas), turno.cupos)
+            grupo_bloque['faenas'].append(grupo_faena)
+        bloques.append(grupo_bloque)
+
+    resumen = {
+        'puestos': puestos,
+        'cupos': cupos,
+        'asignados': asignados,
+        'sin_cubrir': cupos - asignados,
+    }
+    return {
+        'malla': malla,
+        'bloque': bloque_filtro,
+        'columnas': columnas,
+        'bloques': bloques,
+        'resumen': resumen,
+        # Líneas de encabezado comunes al PDF y al Excel.
+        'titulo': f'Horario de turnos · {malla.fecha:%d-%m-%Y}',
+        'linea_estado': f'Estado de la malla: {malla.get_estado_display()}' + (
+            f' · Bloque: {ETIQUETA_BLOQUE.get(bloque_filtro, bloque_filtro)}' if bloque_filtro else ''),
+        'linea_resumen': (
+            f"Puestos: {resumen['puestos']} · Cupos: {resumen['cupos']} · "
+            f"Asignados: {resumen['asignados']} · Sin cubrir: {resumen['sin_cubrir']}"
+        ),
+    }
+
+
+def json_malla(malla, bloque_filtro=None, completo=True):
+    """Vista previa del reporte de malla: mismos grupos, columnas y filas que el PDF y el Excel."""
+    reporte = reporte_malla(malla, bloque_filtro, completo)
+    nombres = [nombre for nombre, _ in reporte['columnas']]
+    return {
+        'malla': {
+            'id_malla': malla.pk, 'fecha': malla.fecha.isoformat(),
+            'estado': malla.estado, 'estado_texto': malla.get_estado_display(),
+        },
+        'bloque': bloque_filtro,
+        'resumen': reporte['resumen'],
+        'columnas': nombres,
+        'bloques': [
+            {
+                'nombre_bloque': b['bloque'].nombre_bloque,
+                'etiqueta': b['etiqueta'],
+                'horario': b['horario'],
+                'faenas': [
+                    {
+                        'nombre': f['nombre'],
+                        'area': f['area'] or None,
+                        'puestos': [
+                            {
+                                'id_turno': p['turno'].pk,
+                                'puesto': p['puesto'],
+                                'maquina': p['maquina'],
+                                'cupos': p['cupos'],
+                                'asignados': p['asignados'],
+                                'trabajadores': [
+                                    {nombre: datos.get(nombre, '') for nombre in nombres}
+                                    for datos in p['datos']
+                                ],
+                            }
+                            for p in f['puestos']
+                        ],
+                    }
+                    for f in b['faenas']
+                ],
+            }
+            for b in reporte['bloques']
+        ],
+    }
 
 
 def _etiqueta_bloque(bloque):
@@ -354,25 +464,27 @@ def _nombre_archivo_malla(malla, bloque_filtro, extension):
 
 
 def pdf_malla(malla, bloque_filtro=None, completo=True):
-    columnas = columnas_malla(completo)
+    reporte = reporte_malla(malla, bloque_filtro, completo)
+    columnas = reporte['columnas']
     titulo = f'Horario {malla.fecha:%d-%m-%Y}'
     elementos = [
-        Paragraph(f'Horario de turnos · {malla.fecha:%d-%m-%Y}', ESTILO_TITULO),
-        Paragraph(f'Estado de la malla: {malla.get_estado_display()}', ESTILO_SUB),
+        Paragraph(escape(reporte['titulo']), ESTILO_TITULO),
+        Paragraph(escape(reporte['linea_estado']), ESTILO_SUB_PERIODO),
+        Paragraph(escape(reporte['linea_resumen']), ESTILO_SUB),
     ]
 
-    for bloque, faenas in _agrupar_turnos(malla, bloque_filtro).items():
-        elementos.append(Paragraph(f'{_etiqueta_bloque(bloque)} · {_horario_bloque(bloque)}', ESTILO_BLOQUE))
-        for faena, turnos in faenas.items():
+    for grupo_bloque in reporte['bloques']:
+        elementos.append(Paragraph(
+            escape(f"{grupo_bloque['etiqueta']} · {grupo_bloque['horario']}"), ESTILO_BLOQUE))
+        for grupo_faena in grupo_bloque['faenas']:
             elementos.append(Paragraph(
-                ' · '.join(escape(t) for t in (faena.nombre.upper(), _area_de(faena)) if t),
+                ' · '.join(escape(t) for t in (grupo_faena['nombre'].upper(), grupo_faena['area']) if t),
                 ESTILO_AREA,
             ))
-            for turno in turnos:
-                asignaciones = _asignaciones_activas(turno)
-                filas = [_fila(_datos_asignacion(turno, a), columnas) for a in asignaciones]
+            for puesto in grupo_faena['puestos']:
+                filas = [_fila(datos, columnas) for datos in puesto['datos']]
                 encabezado = Paragraph(
-                    f'<b>{turno.id_puesto.nombre_puesto}</b> · {len(asignaciones)}/{turno.cupos} cupos',
+                    f"<b>{escape(puesto['puesto'])}</b> · {puesto['asignados']}/{puesto['cupos']} cupos",
                     ESTILO_PUESTO,
                 )
                 tabla = _tabla_pdf(columnas, filas, SIN_ASIGNAR)
@@ -453,28 +565,29 @@ COLUMNAS_XLSX_MALLA_PREFIJO = [
 
 
 def xlsx_malla(malla, bloque_filtro=None, completo=True):
-    columnas_persona = columnas_malla(completo)
+    reporte = reporte_malla(malla, bloque_filtro, completo)
+    columnas_persona = reporte['columnas']
     columnas = COLUMNAS_XLSX_MALLA_PREFIJO + columnas_persona
     filas = []
-    for bloque, faenas in _agrupar_turnos(malla, bloque_filtro).items():
-        for faena, turnos in faenas.items():
-            for turno in turnos:
-                asignaciones = _asignaciones_activas(turno)
+    for grupo_bloque in reporte['bloques']:
+        for grupo_faena in grupo_bloque['faenas']:
+            for puesto in grupo_faena['puestos']:
                 prefijo = [
-                    _etiqueta_bloque(bloque), _horario_bloque(bloque), faena.nombre, _area_de(faena) or None,
-                    f'{len(asignaciones)}/{turno.cupos}',
+                    grupo_bloque['etiqueta'], grupo_bloque['horario'], grupo_faena['nombre'],
+                    grupo_faena['area'] or None, f"{puesto['asignados']}/{puesto['cupos']}",
                 ]
-                if not asignaciones:
-                    vacio = {'Nombre': SIN_ASIGNAR, 'Función': turno.id_puesto.nombre_puesto}
+                if not puesto['datos']:
+                    vacio = {'Nombre': SIN_ASIGNAR, 'Función': puesto['puesto']}
                     filas.append(prefijo + _fila(vacio, columnas_persona))
-                for a in asignaciones:
-                    filas.append(prefijo + _fila(_datos_asignacion(turno, a), columnas_persona))
+                for datos in puesto['datos']:
+                    filas.append(prefijo + _fila(datos, columnas_persona))
 
     contenido = _libro_xlsx(
         'Horario',
-        f'Horario de turnos · {malla.fecha:%d-%m-%Y}',
-        f'Estado de la malla: {malla.get_estado_display()}',
+        reporte['titulo'],
+        reporte['linea_estado'],
         columnas, filas,
+        nota=reporte['linea_resumen'],
     )
     return _respuesta(contenido, CONTENT_TYPE_XLSX, _nombre_archivo_malla(malla, bloque_filtro, 'xlsx'))
 

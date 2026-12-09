@@ -2,33 +2,18 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import authService from '../../services/auth';
 import TextoRol from '../../components/TextoRol';
-import horarioService from '../../services/horario';
-import { mensajeError } from '../../services/api';
 import PanelReporteInasistencias from '../../components/reporteInasistencias/PanelReporteInasistencias';
-import { formatearFecha } from '../../components/reporteInasistencias/formato';
+import PanelReporteMalla from '../../components/reporteMalla/PanelReporteMalla';
 import '../home/home.css';
 import '../mallaDeTurnos/gestionMalla.css';
-// rep-filtros, rep-campo y rep-acciones también los usa el panel de malla.
-import '../../components/reporteInasistencias/ReporteInasistencias.css';
 import './ReportesYExportacion.css';
 
 const RUTA_HOME = '/home';
 // Mismos roles que muestran el módulo en Home.
 const ROLES_REPORTES = [1, 2]; // Administrador, Planificador
 
-const FORMATOS = [
-  { valor: 'pdf', etiqueta: 'Descargar PDF', icono: 'bi-file-earmark-pdf' },
-  { valor: 'xlsx', etiqueta: 'Descargar Excel', icono: 'bi-file-earmark-excel' },
-];
-
 const ReportesYExportacion = () => {
   const [usuario, setUsuario] = useState(null);
-  const [mallasPublicadas, setMallasPublicadas] = useState([]);
-  const [cargandoMallas, setCargandoMallas] = useState(true);
-  const [mallaId, setMallaId] = useState('');
-  const [bloque, setBloque] = useState('');
-  const [descargando, setDescargando] = useState('');
-  const [error, setError] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -42,54 +27,7 @@ const ReportesYExportacion = () => {
       return;
     }
     setUsuario(currentUser);
-
-    horarioService
-      .listarMallasPublicadas()
-      .then((publicadas) => {
-        setMallasPublicadas(publicadas);
-        if (publicadas.length > 0) setMallaId(String(publicadas[0].id_malla));
-      })
-      .catch((err) => setError(mensajeError(err, 'No se pudieron cargar las mallas.')))
-      .finally(() => setCargandoMallas(false));
   }, [navigate]);
-
-  const descargar = async (clave, fn) => {
-    setError('');
-    setDescargando(clave);
-    try {
-      await fn();
-    } catch (err) {
-      setError(mensajeError(err));
-    } finally {
-      setDescargando('');
-    }
-  };
-
-  // formato: 'pdf' | 'xlsx'. Mismos filtros para ambos formatos.
-  const exportarMalla = (formato) => {
-    const malla = mallasPublicadas.find((m) => String(m.id_malla) === mallaId);
-    const sufijo = bloque ? `_${bloque}` : '';
-    return descargar(`malla-${formato}`, () =>
-      horarioService.descargarArchivo(
-        `reportes/malla/${mallaId}/${formato}/`,
-        bloque ? { bloque } : {},
-        `horario_${malla?.fecha ?? mallaId}${sufijo}.${formato}`,
-      )
-    );
-  };
-
-  const botonesDescarga = (reporte, exportar, deshabilitado) =>
-    FORMATOS.map((f) => (
-      <button
-        key={f.valor}
-        className="gm-btn gm-btn-primario"
-        disabled={deshabilitado || descargando !== ''}
-        onClick={() => exportar(f.valor)}
-      >
-        <i className={`bi ${f.icono}`}></i>
-        {descargando === `${reporte}-${f.valor}` ? ' Generando...' : ` ${f.etiqueta}`}
-      </button>
-    ));
 
   const handleLogout = async () => {
     await authService.logout();
@@ -130,60 +68,15 @@ const ReportesYExportacion = () => {
       </div>
 
       <div className="gm-contenedor">
-        {error && (
-          <div className="gm-alerta">
-            <i className="bi bi-exclamation-octagon"></i> {error}
-          </div>
-        )}
-
         <section className="gm-panel rep-panel">
           <div className="gm-panel-titulo">
             <i className="bi bi-calendar3"></i> Horario publicado
           </div>
           <p className="gm-muted rep-descripcion">
-            Genera el PDF o Excel de la malla definitiva, agrupado por área y bloque de turno.
+            Malla definitiva agrupada por bloque, faena y puesto. La vista muestra lo
+            mismo que el PDF y el Excel.
           </p>
-
-          {cargandoMallas ? (
-            <div className="gm-cargando">
-              <span className="gm-spinner"></span> Cargando mallas...
-            </div>
-          ) : mallasPublicadas.length === 0 ? (
-            <p className="gm-muted">No hay mallas publicadas para exportar.</p>
-          ) : (
-            <div className="rep-filtros">
-              <label className="rep-campo">
-                <span>Malla</span>
-                <select
-                  className="gm-input"
-                  value={mallaId}
-                  onChange={(e) => setMallaId(e.target.value)}
-                >
-                  {mallasPublicadas.map((m) => (
-                    <option key={m.id_malla} value={m.id_malla}>
-                      Malla del {formatearFecha(m.fecha)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="rep-campo">
-                <span>Bloque</span>
-                <select
-                  className="gm-input"
-                  value={bloque}
-                  onChange={(e) => setBloque(e.target.value)}
-                >
-                  <option value="">Todos los turnos</option>
-                  <option value="primer_turno">1° turno</option>
-                  <option value="segundo_turno">2° turno</option>
-                  <option value="tercer_turno">3° turno</option>
-                </select>
-              </label>
-              <div className="rep-acciones">
-                {botonesDescarga('malla', exportarMalla, !mallaId)}
-              </div>
-            </div>
-          )}
+          {usuario && <PanelReporteMalla />}
         </section>
 
         <section className="gm-panel rep-panel">
