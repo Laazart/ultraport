@@ -311,3 +311,199 @@ class ReporteInasistenciasTests(_BaseReportes):
         for url in (self.URL_PDF, self.URL_XLSX):
             with self.subTest(url=url):
                 self.assertEqual(self._get(self.trabajador, url, **self.RANGO).status_code, 403)
+
+
+class VistaPreviaInasistenciasTests(_BaseReportes):
+    """
+    RF-20/RF-21: vista previa en pantalla (JSON) con los mismos datos que el PDF
+    y el Excel, validación del rango, permisos, datos personales y período.
+    """
+
+    URL_JSON = '/api/reportes/inasistencias/datos/'
+    URL_PDF = ReporteInasistenciasTests.URL_PDF
+    URL_XLSX = ReporteInasistenciasTests.URL_XLSX
+    URLS = (URL_JSON, URL_PDF, URL_XLSX)
+    RANGO = ReporteInasistenciasTests.RANGO
+    _aviso = ReporteInasistenciasTests._aviso
+
+    def setUp(self):
+        super().setUp()
+        # Dentro del rango: 2 aprobados, 1 pendiente y 1 rechazado.
+        self._aviso(self.companero, 'Dentro del rango', date(2026, 11, 12), date(2026, 11, 14))
+        self._aviso(self.trabajador, 'Cruza el inicio', date(2026, 11, 5), date(2026, 11, 11))
+        self._aviso(self.trabajador, 'Un solo dia', date(2026, 11, 20),
+                    estado=NotificacionInasistencia.PENDIENTE)
+        self._aviso(self.companero, 'Rechazado en rango', date(2026, 11, 16),
+                    estado=NotificacionInasistencia.RECHAZADO)
+        # Fuera del rango.
+        self._aviso(self.companero, 'Antes del rango', date(2026, 11, 1), date(2026, 11, 9))
+        self._aviso(self.companero, 'Despues del rango', date(2026, 11, 21), date(2026, 11, 25))
+        self._aviso(self.companero, 'Dia suelto previo', date(2026, 11, 9))
+
+    def _motivos_xlsx(self, resp):
+        encabezado = _encabezado_xlsx(resp)
+        hoja = load_workbook(BytesIO(resp.content)).active
+        return [
+            fila[encabezado.index('Motivo')]
+            for fila in hoja.iter_rows(min_row=5, values_only=True) if fila[0]
+        ]
+
+    # --- Mismos datos en la vista y en los archivos ---
+
+    def test_json_trae_los_mismos_registros_que_pdf_y_excel(self):
+        todos = ('Dentro del rango', 'Cruza el inicio', 'Un solo dia', 'Rechazado en rango',
+                 'Antes del rango', 'Despues del rango', 'Dia suelto previo')
+        for filtro in ({}, {'estado': NotificacionInasistencia.APROBADO},
+                       {'estado': NotificacionInasistencia.RECHAZADO}):
+            with self.subTest(filtro=filtro):
+                params = {**self.RANGO, **filtro}
+                vista = self._get(self.encargado, self.URL_JSON, **params)
+                self.assertEqual(vista.status_code, 200, vista.data)
+                motivos_json = [f['Motivo'] for f in vista.data['filas']]
+                self.assertTrue(motivos_json)
+
+                motivos_xlsx = self._motivos_xlsx(self._get(self.encargado, self.URL_XLSX, **params))
+                self.assertEqual(motivos_json, motivos_xlsx)
+
+                with _sin_compresion():
+                    pdf = self._get(self.encargado, self.URL_PDF, **params).content
+                for motivo in todos:
+                    self.assertEqual(motivo.encode() in pdf, motivo in motivos_json, motivo)
+
+    def test_json_mismas_columnas_y_valores_que_excel(self):
+        vista = self._get(self.encargado, self.URL_JSON, **self.RANGO).data
+        resp_xlsx = self._get(self.encargado, self.URL_XLSX, **self.RANGO)
+        self.assertEqual(vista['columnas'], _encabezado_xlsx(resp_xlsx))
+        hoja = load_workbook(BytesIO(resp_xlsx.content)).active
+        filas_xlsx = [f for f in hoja.iter_rows(min_row=5, values_only=True) if f[0]]
+        self.assertEqual(len(vista['filas']), len(filas_xlsx))
+
+        def comparable(columna, valor):
+            # Excel guarda fechas como datetime (con ms); el JSON, en ISO.
+            if columna == 'Fecha registro':
+                texto = valor.isoformat() if hasattr(valor, 'isoformat') else valor
+                return texto[:16]  # hasta el minuto
+            if columna in ('Desde', 'Hasta'):
+                texto = valor.isoformat() if hasattr(valor, 'isoformat') else valor
+                return texto[:10]
+            return valor
+
+        for fila_json, fila_xlsx in zip(vista['filas'], filas_xlsx):
+            for i, columna in enumerate(vista['columnas']):
+                self.assertEqual(
+                    comparable(columna, fila_json[columna]), comparable(columna, fila_xlsx[i]), columna)
+
+    def test_json_formato_periodo_e_ids(self):
+        datos = self._get(self.encargado, self.URL_JSON, **self.RANGO).data
+        self.assertEqual(datos['periodo'], {
+            'desde': '2026-11-10', 'hasta': '2026-11-20', 'texto': '10-11-2026 al 20-11-2026'})
+        self.assertIsNone(datos['estado'])
+        self.assertIn('RUT', datos['columnas'])
+        self.assertTrue(all('id_notificacion' in f for f in datos['filas']))
+        primera = datos['filas'][0]
+        self.assertEqual(primera['Motivo'], 'Cruza el inicio')
+        self.assertEqual(primera['Desde'], '2026-11-05')
+
+    def test_resumen_cuenta_las_filas_filtradas(self):
+        datos = self._get(self.encargado, self.URL_JSON, **self.RANGO).data
+        self.assertEqual(datos['resumen'], {'total': 4, 'aprobados': 2, 'pendientes': 1, 'rechazados': 1})
+        self.assertEqual(datos['resumen']['total'], len(datos['filas']))
+
+        pendientes = self._get(
+            self.encargado, self.URL_JSON, estado=NotificacionInasistencia.PENDIENTE, **self.RANGO).data
+        self.assertEqual(pendientes['resumen'], {'total': 1, 'aprobados': 0, 'pendientes': 1, 'rechazados': 0})
+
+    def test_rango_sin_avisos(self):
+        datos = self._get(self.encargado, self.URL_JSON, desde='2025-01-01', hasta='2025-01-31').data
+        self.assertEqual(datos['filas'], [])
+        self.assertEqual(datos['resumen']['total'], 0)
+
+    # --- Validación ---
+
+    def test_validacion_da_400_en_los_tres_endpoints(self):
+        casos = {
+            'falta desde': {'hasta': '2026-11-20'},
+            'falta hasta': {'desde': '2026-11-10'},
+            'desde vacío': {'desde': '', 'hasta': '2026-11-20'},
+            'formato inválido': {'desde': '10-11-2026', 'hasta': '2026-11-20'},
+            'fecha imposible': {'desde': '2026-02-30', 'hasta': '2026-03-05'},
+            'desde > hasta': {'desde': '2026-11-21', 'hasta': '2026-11-20'},
+            'estado inválido': {**self.RANGO, 'estado': 'aprobada'},
+        }
+        for url in self.URLS:
+            for nombre, params in casos.items():
+                with self.subTest(url=url, caso=nombre):
+                    resp = self._get(self.encargado, url, **params)
+                    self.assertEqual(resp.status_code, 400)
+                    self.assertIn('detail', resp.json())
+
+    def test_desde_igual_a_hasta_es_valido(self):
+        datos = self._get(self.encargado, self.URL_JSON, desde='2026-11-20', hasta='2026-11-20').data
+        self.assertEqual([f['Motivo'] for f in datos['filas']], ['Un solo dia'])
+
+    # --- Permisos y datos personales ---
+
+    def test_permisos_de_la_vista_previa(self):
+        self.assertEqual(self._get(self.trabajador, self.URL_JSON, **self.RANGO).status_code, 403)
+        self.assertEqual(self._get(self.admin, self.URL_JSON, **self.RANGO).status_code, 200)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(self.URL_JSON, self.RANGO).status_code, 401)
+
+    def test_sin_ver_datos_personales_no_hay_rut_ni_correo(self):
+        from usuarios.permissions import PERMISOS_POR_ROL, Permisos
+        sin_datos = PERMISOS_POR_ROL[Roles.PLANIFICADOR] - {Permisos.VER_DATOS_PERSONALES}
+        with mock.patch.dict(PERMISOS_POR_ROL, {Roles.PLANIFICADOR: sin_datos}):
+            datos = self._get(self.encargado, self.URL_JSON, **self.RANGO).data
+            textos_xlsx = _textos_xlsx(self._get(self.encargado, self.URL_XLSX, **self.RANGO))
+            with _sin_compresion():
+                pdf = self._get(self.encargado, self.URL_PDF, **self.RANGO).content
+
+        self.assertNotIn('RUT', datos['columnas'])
+        self.assertNotIn('Correo', datos['columnas'])
+        valores = [str(v) for f in datos['filas'] for v in f.values()]
+        for dato in (self.companero.rut, self.companero.correo, self.trabajador.rut):
+            self.assertNotIn(dato, valores)
+            self.assertNotIn(dato, textos_xlsx)
+            self.assertNotIn(dato.encode(), pdf)
+        self.assertNotIn('RUT', textos_xlsx)
+        # Sigue mostrando el resto de los datos.
+        self.assertIn('Carla Muñoz', textos_xlsx)
+        self.assertIn(b'Dentro del rango', pdf)
+
+    def test_con_ver_datos_personales_hay_rut_y_correo(self):
+        datos = self._get(self.encargado, self.URL_JSON, **self.RANGO).data
+        valores = [f.get('RUT') for f in datos['filas']] + [f.get('Correo') for f in datos['filas']]
+        self.assertIn(self.companero.rut, valores)
+        self.assertIn(self.companero.correo, valores)
+
+    # --- Período en los archivos ---
+
+    def test_pdf_incluye_periodo_y_resumen(self):
+        with _sin_compresion():
+            pdf = self._get(self.encargado, self.URL_PDF, **self.RANGO).content
+        # Helvetica/WinAnsi: í = \355.
+        self.assertIn(rb'Per\355odo: 10-11-2026 al 20-11-2026', pdf)
+        self.assertIn(b'Total de avisos: 4', pdf)
+        self.assertIn(b'Aprobados: 2', pdf)
+
+    def test_pdf_incluye_estado_filtrado(self):
+        with _sin_compresion():
+            pdf = self._get(self.encargado, self.URL_PDF,
+                            estado=NotificacionInasistencia.PENDIENTE, **self.RANGO).content
+        self.assertIn(b'Estado: Pendiente', pdf)
+
+    def test_excel_incluye_periodo_y_resumen_en_las_primeras_filas(self):
+        hoja = load_workbook(BytesIO(self._get(self.encargado, self.URL_XLSX, **self.RANGO).content)).active
+        self.assertEqual(hoja['A1'].value, 'Reporte de inasistencias')
+        self.assertEqual(hoja['A2'].value, 'Período: 10-11-2026 al 20-11-2026')
+        self.assertEqual(
+            hoja['A3'].value,
+            'Total de avisos: 4 · Aprobados: 2 · Pendientes: 1 · Rechazados: 1')
+        self.assertEqual(_encabezado_xlsx(self._get(self.encargado, self.URL_XLSX, **self.RANGO))[0],
+                         'Fecha registro')
+
+    def test_excel_incluye_estado_filtrado(self):
+        resp = self._get(self.encargado, self.URL_XLSX, estado=NotificacionInasistencia.RECHAZADO, **self.RANGO)
+        hoja = load_workbook(BytesIO(resp.content)).active
+        self.assertEqual(hoja['A2'].value, 'Período: 10-11-2026 al 20-11-2026 · Estado: Rechazado')
+        self.assertTrue(hoja['A3'].value.startswith('Total de avisos: 1'))

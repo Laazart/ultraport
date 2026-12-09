@@ -17,6 +17,7 @@ urlpatterns = [
     path('reportes/mallas/', MallasPublicadasView.as_view(), name='reporte-mallas'),
     path('reportes/malla/<int:pk>/pdf/', ReporteMallaView.as_view(formato='pdf'), name='reporte-malla-pdf'),
     path('reportes/malla/<int:pk>/xlsx/', ReporteMallaView.as_view(formato='xlsx'), name='reporte-malla-xlsx'),
+    path('reportes/inasistencias/datos/', ReporteInasistenciasView.as_view(formato='json'), name='reporte-inasistencias-datos'),
     path('reportes/inasistencias/pdf/', ReporteInasistenciasView.as_view(formato='pdf'), name='reporte-inasistencias-pdf'),
     path('reportes/inasistencias/xlsx/', ReporteInasistenciasView.as_view(formato='xlsx'), name='reporte-inasistencias-xlsx'),
 

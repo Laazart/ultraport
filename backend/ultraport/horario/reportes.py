@@ -45,6 +45,7 @@ SIN_ASIGNAR = 'Sin trabajadores asignados'
 _ESTILOS = getSampleStyleSheet()
 ESTILO_TITULO = ParagraphStyle('titulo', parent=_ESTILOS['Title'], fontSize=16, textColor=AZUL, alignment=TA_LEFT, spaceAfter=4)
 ESTILO_SUB = ParagraphStyle('sub', parent=_ESTILOS['Normal'], fontSize=9, textColor=GRIS, spaceAfter=10)
+ESTILO_SUB_PERIODO = ParagraphStyle('sub_periodo', parent=ESTILO_SUB, fontSize=10, textColor=AZUL, spaceAfter=2)
 ESTILO_BLOQUE = ParagraphStyle('bloque', parent=_ESTILOS['Heading2'], fontSize=12, textColor=AZUL, spaceBefore=12, spaceAfter=6)
 ESTILO_AREA = ParagraphStyle('area', parent=_ESTILOS['Heading3'], fontSize=10, textColor=ACENTO, spaceBefore=8, spaceAfter=4)
 ESTILO_PUESTO = ParagraphStyle('puesto', parent=_ESTILOS['Normal'], fontSize=9, textColor=AZUL, spaceBefore=4, spaceAfter=2)
@@ -62,6 +63,11 @@ COLUMNAS_MALLA_RESTRINGIDA = [
 COLUMNAS_INASISTENCIAS = [
     ('Fecha registro', 2.8), ('Nombre', 4), ('RUT', 2.3), ('Correo', 4.5),
     ('Motivo', 5.2), ('Desde', 2), ('Hasta', 2), ('Turnos', 1.9), ('Estado', 2),
+]
+# Sin VER_DATOS_PERSONALES: sin RUT ni correo (mismo ancho total de página).
+COLUMNAS_INASISTENCIAS_RESTRINGIDA = [
+    ('Fecha registro', 3), ('Nombre', 5.5), ('Motivo', 8.6),
+    ('Desde', 2.5), ('Hasta', 2.5), ('Turnos', 2.4), ('Estado', 2.2),
 ]
 
 
@@ -156,6 +162,70 @@ def _datos_inasistencia(n):
         'Hasta': n.fecha_fin or n.fecha_inicio,
         'Turnos': texto_turnos_aviso(n),
         'Estado': n.get_estado_display(),
+    }
+
+
+def reporte_inasistencias(desde, hasta, estado=None, completo=True):
+    """
+    Datos del reporte de inasistencias (RF-20, RF-21): única fuente para la vista
+    previa (JSON), el PDF y el Excel, así los tres muestran exactamente lo mismo.
+
+    `completo=False` (sin VER_DATOS_PERSONALES) quita RUT y correo.
+    El resumen cuenta las filas del reporte, es decir, ya filtradas por estado.
+    """
+    registros = inasistencias_en_rango(desde, hasta, estado)
+    columnas = COLUMNAS_INASISTENCIAS if completo else COLUMNAS_INASISTENCIAS_RESTRINGIDA
+    por_estado = {clave: 0 for clave, _ in NotificacionInasistencia.ESTADOS}
+    for n in registros:
+        por_estado[n.estado] = por_estado.get(n.estado, 0) + 1
+    periodo = f'{desde:%d-%m-%Y} al {hasta:%d-%m-%Y}'
+    estado_texto = dict(NotificacionInasistencia.ESTADOS).get(estado) if estado else None
+    resumen = {
+        'total': len(registros),
+        'aprobados': por_estado[NotificacionInasistencia.APROBADO],
+        'pendientes': por_estado[NotificacionInasistencia.PENDIENTE],
+        'rechazados': por_estado[NotificacionInasistencia.RECHAZADO],
+    }
+    return {
+        'desde': desde,
+        'hasta': hasta,
+        'periodo': periodo,
+        'estado': estado,
+        'estado_texto': estado_texto,
+        'columnas': columnas,
+        'registros': registros,
+        'datos': [_datos_inasistencia(n) for n in registros],
+        'resumen': resumen,
+        # Líneas de encabezado comunes al PDF y al Excel.
+        'linea_periodo': f'Período: {periodo}' + (f' · Estado: {estado_texto}' if estado_texto else ''),
+        'linea_resumen': (
+            f"Total de avisos: {resumen['total']} · Aprobados: {resumen['aprobados']} · "
+            f"Pendientes: {resumen['pendientes']} · Rechazados: {resumen['rechazados']}"
+        ),
+    }
+
+
+def _valor_json(valor):
+    if valor is None:
+        return None
+    if hasattr(valor, 'isoformat'):
+        return valor.isoformat()
+    return valor
+
+
+def json_inasistencias(desde, hasta, estado=None, completo=True):
+    """Vista previa en pantalla: mismos datos y columnas que el PDF y el Excel."""
+    reporte = reporte_inasistencias(desde, hasta, estado, completo)
+    nombres = [nombre for nombre, _ in reporte['columnas']]
+    return {
+        'periodo': {'desde': desde.isoformat(), 'hasta': hasta.isoformat(), 'texto': reporte['periodo']},
+        'estado': estado,
+        'resumen': reporte['resumen'],
+        'columnas': nombres,
+        'filas': [
+            {'id_notificacion': n.pk, **{nombre: _valor_json(datos.get(nombre)) for nombre in nombres}}
+            for n, datos in zip(reporte['registros'], reporte['datos'])
+        ],
     }
 
 
@@ -267,17 +337,17 @@ def pdf_malla(malla, bloque_filtro=None, completo=True):
     )
 
 
-def pdf_inasistencias(desde, hasta, estado=None):
-    registros = inasistencias_en_rango(desde, hasta, estado)
-    filas = [_fila(_datos_inasistencia(n), COLUMNAS_INASISTENCIAS) for n in registros]
-    titulo = f'Reporte de inasistencias {desde:%d-%m-%Y} al {hasta:%d-%m-%Y}'
+def pdf_inasistencias(desde, hasta, estado=None, completo=True):
+    reporte = reporte_inasistencias(desde, hasta, estado, completo)
+    columnas = reporte['columnas']
+    filas = [_fila(datos, columnas) for datos in reporte['datos']]
+    # El pie de cada página repite el título, que incluye el período.
+    titulo = f"Reporte de inasistencias · Período: {reporte['periodo']}"
     elementos = [
         Paragraph('Reporte de inasistencias', ESTILO_TITULO),
-        Paragraph(
-            f'Rango: {desde:%d-%m-%Y} al {hasta:%d-%m-%Y} · Registros: {len(registros)}',
-            ESTILO_SUB,
-        ),
-        _tabla_pdf(COLUMNAS_INASISTENCIAS, filas, 'Sin registros en el rango'),
+        Paragraph(escape(reporte['linea_periodo']), ESTILO_SUB_PERIODO),
+        Paragraph(escape(reporte['linea_resumen']), ESTILO_SUB),
+        _tabla_pdf(columnas, filas, 'Sin avisos en el período'),
     ]
     return _respuesta(
         _construir_pdf(titulo, elementos), CONTENT_TYPE_PDF,
@@ -293,8 +363,8 @@ _XLSX_FILA_ENCABEZADO = 4
 _XLSX_FORMATO = {'fecha': 'DD-MM-YYYY', 'fecha_hora': 'DD-MM-YYYY HH:MM'}
 
 
-def _libro_xlsx(titulo_hoja, titulo, subtitulo, columnas, filas):
-    """Hoja con título (fila 1), subtítulo (fila 2) y la tabla desde la fila 4."""
+def _libro_xlsx(titulo_hoja, titulo, subtitulo, columnas, filas, nota=None):
+    """Hoja con título (fila 1), subtítulo (fila 2), nota opcional (fila 3) y la tabla desde la fila 4."""
     libro = Workbook()
     hoja = libro.active
     hoja.title = titulo_hoja
@@ -302,6 +372,9 @@ def _libro_xlsx(titulo_hoja, titulo, subtitulo, columnas, filas):
     hoja['A1'].font = Font(bold=True, size=14, color='0A1420')
     hoja['A2'] = subtitulo
     hoja['A2'].font = Font(italic=True, color='7E90A8')
+    if nota:
+        hoja['A3'] = nota
+        hoja['A3'].font = Font(color='7E90A8')
 
     for i, (nombre, ancho) in enumerate(columnas, start=1):
         celda = hoja.cell(row=_XLSX_FILA_ENCABEZADO, column=i, value=nombre)
@@ -359,13 +432,15 @@ def xlsx_malla(malla, bloque_filtro=None, completo=True):
     return _respuesta(contenido, CONTENT_TYPE_XLSX, _nombre_archivo_malla(malla, bloque_filtro, 'xlsx'))
 
 
-def xlsx_inasistencias(desde, hasta, estado=None):
-    registros = inasistencias_en_rango(desde, hasta, estado)
-    filas = [_fila(_datos_inasistencia(n), COLUMNAS_INASISTENCIAS) for n in registros]
+def xlsx_inasistencias(desde, hasta, estado=None, completo=True):
+    reporte = reporte_inasistencias(desde, hasta, estado, completo)
+    columnas = reporte['columnas']
+    filas = [_fila(datos, columnas) for datos in reporte['datos']]
     contenido = _libro_xlsx(
         'Inasistencias',
         'Reporte de inasistencias',
-        f'Rango: {desde:%d-%m-%Y} al {hasta:%d-%m-%Y} · Registros: {len(registros)}',
-        COLUMNAS_INASISTENCIAS, filas,
+        reporte['linea_periodo'],
+        columnas, filas,
+        nota=reporte['linea_resumen'],
     )
     return _respuesta(contenido, CONTENT_TYPE_XLSX, f'inasistencias_{desde}_{hasta}.xlsx')

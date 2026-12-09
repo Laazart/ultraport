@@ -28,6 +28,19 @@ const horarioService = {
     return lista[0] ?? null;
   },
 
+  // Vista previa del reporte de inasistencias (RF-20, RF-21): mismos datos que el
+  // PDF y el Excel. Devuelve { periodo, estado, resumen, columnas, filas }.
+  previsualizarInasistencias: async ({ desde, hasta, estado }) => {
+    const params = { desde, hasta };
+    if (estado) params.estado = estado;
+    const response = await http.get(`${API_URL}reportes/inasistencias/datos/`, {
+      ...getAuthHeaders(),
+      params,
+      timeout: TIMEOUT_ARCHIVOS_MS,
+    });
+    return response.data;
+  },
+
   // Solo lectura: mallas publicadas exportables (no requiere permiso de planificar).
   listarMallasPublicadas: async () => {
     const response = await http.get(`${API_URL}reportes/mallas/`, getAuthHeaders());
