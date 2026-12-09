@@ -13,8 +13,9 @@ from .services import (
 from .permissions import Permisos, TienePermiso
 from .models import Usuario, Rol, Contrato, Puesto, TipoLicencia, Maquinaria, UsuarioPuesto, UsuarioLicencia, UsuarioMaquinaria
 from django.utils import timezone
-from django.db.models import Q, Value
-from django.db.models.functions import Concat
+from django.db.models import Exists, OuterRef, Prefetch, Q
+from rest_framework.exceptions import ValidationError
+from .texto import normalizar_texto
 from ultraport.paginacion import PaginacionConTotales
 from .serializers import (
     PuestoSerializer, TipoLicenciaSerializer, MaquinariaSerializer,
@@ -97,29 +98,94 @@ class UsuarioViewSet(viewsets.ModelViewSet):
         queryset = (
             Usuario.objects
             .select_related('id_rol', 'id_contrato')
+            .prefetch_related(Prefetch(
+                'puestos',
+                queryset=UsuarioPuesto.objects.select_related('id_puesto').order_by('id_puesto__nombre_puesto'),
+            ))
             # id_usuario desempata: el orden debe ser total para paginar sin saltos.
             .order_by('apellidos', 'nombres', 'id_usuario')
         )
         if self.action == 'list':
             queryset = self._filtrar_busqueda(queryset)
+            queryset = self._filtrar_puesto(queryset)
+            queryset = self._filtrar_contrato(queryset)
+            queryset = self._filtrar_rol(queryset)
         return queryset
 
+    @staticmethod
+    def _es_id_valido(valor):
+        # isascii: isdigit() acepta '²' y otros dígitos Unicode que int() no convierte.
+        # len <= 9: un número más largo desbordaría el entero de la BD (500 en vez de 400).
+        return valor.isascii() and valor.isdigit() and len(valor) <= 9 and int(valor) > 0
+
+    def _id_de_parametro(self, nombre, modelo, mensaje):
+        """
+        Lee ?<nombre>=<id>. None si falta o viene vacío; 400 si no es un entero
+        positivo o no existe en `modelo`.
+        """
+        valor = self.request.query_params.get(nombre, '').strip()
+        if not valor:
+            return None
+        if not self._es_id_valido(valor) or not modelo.objects.filter(pk=int(valor)).exists():
+            raise ValidationError({nombre: [mensaje]})
+        return int(valor)
+
+    def _filtrar_puesto(self, queryset):
+        """
+        ?puesto=<id>&puesto=<id>... (cargo, RF-22): usuarios con AL MENOS UNO de
+        esos puestos. Cada valor se valida; uno inválido o inexistente da 400.
+        """
+        valores = [v.strip() for v in self.request.query_params.getlist('puesto') if v.strip()]
+        if not valores:
+            return queryset
+        invalidos = [v for v in valores if not self._es_id_valido(v)]
+        ids = {int(v) for v in valores if self._es_id_valido(v)}
+        existentes = set(Puesto.objects.filter(pk__in=ids).values_list('pk', flat=True))
+        invalidos += sorted(str(i) for i in ids - existentes)
+        if invalidos:
+            raise ValidationError({'puesto': [f'El cargo «{v}» no existe.' for v in invalidos]})
+        # Exists y no un join: un usuario con varios de esos puestos aparece una sola
+        # vez y se mantiene el orden (la paginación no salta ni repite).
+        return queryset.filter(Exists(
+            UsuarioPuesto.objects.filter(id_usuario=OuterRef('pk'), id_puesto__in=ids)
+        ))
+
+    def _filtrar_contrato(self, queryset):
+        """?contrato=<id> o ?contrato=ninguno (usuarios sin contrato asignado)."""
+        valor = self.request.query_params.get('contrato', '').strip()
+        if valor.lower() == 'ninguno':
+            return queryset.filter(id_contrato__isnull=True)
+        id_contrato = self._id_de_parametro(
+            'contrato', Contrato, 'El contrato indicado no existe. Usa un id o "ninguno".')
+        if id_contrato is None:
+            return queryset
+        return queryset.filter(id_contrato=id_contrato)
+
+    def _filtrar_rol(self, queryset):
+        """?rol=<id>: usuarios con ese rol (1 administrador, 2 encargado, 3 trabajador)."""
+        id_rol = self._id_de_parametro('rol', Rol, 'El rol indicado no existe.')
+        if id_rol is None:
+            return queryset
+        return queryset.filter(id_rol=id_rol)
+
     def _filtrar_busqueda(self, queryset):
-        """?search= filtra por nombre completo o RUT (con o sin puntos)."""
-        # .lower() en Python: el LIKE de SQLite solo ignora mayúsculas en ASCII,
-        # así "MARÍA" encuentra "María".
+        """
+        ?search= filtra por nombre completo (sin importar tildes ni mayúsculas)
+        o por RUT (con o sin puntos).
+        """
         termino = self.request.query_params.get('search', '').strip().lower()
         if not termino:
             return queryset
-        filtro = Q(nombre_completo__icontains=termino)
+        # nombre_busqueda ya está normalizado (Usuario.save); se compara con el
+        # término normalizado igual, así funciona igual en SQLite y PostgreSQL.
+        filtro = Q(pk__in=[])
+        termino_nombre = normalizar_texto(termino)
+        if termino_nombre:
+            filtro |= Q(nombre_busqueda__contains=termino_nombre)
         termino_rut = termino.replace('.', '')
         if termino_rut:
             filtro |= Q(rut__icontains=termino_rut)
-        return (
-            queryset
-            .annotate(nombre_completo=Concat('nombres', Value(' '), 'apellidos'))
-            .filter(filtro)
-        )
+        return queryset.filter(filtro)
 
     @action(detail=True, methods=['get', 'put'], url_path='competencias')
     def competencias(self, request, pk=None):

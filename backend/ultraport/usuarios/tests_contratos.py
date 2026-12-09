@@ -57,7 +57,9 @@ class FusionContratosMigracionTests(TransactionTestCase):
                 tipo_esperado[self._usuario(apps, n, contrato_id).correo] = valores['tipo']
         self.assertEqual(Contrato_h.objects.count(), 9)
 
-        _migrar(DESPUES)
+        # Modelo histórico de 0010: el Usuario actual puede tener columnas de
+        # migraciones posteriores (p. ej. nombre_busqueda, 0012) que aún no existen.
+        Usuario_h = _migrar(DESPUES).get_model('usuarios', 'Usuario')
 
         self.assertEqual(Contrato.objects.count(), 3)
         self.assertEqual(sorted(Contrato.objects.values_list('tipo', flat=True)),
@@ -65,7 +67,7 @@ class FusionContratosMigracionTests(TransactionTestCase):
         # Se conservan los de menor id (los sembrados).
         self.assertEqual(sorted(Contrato.objects.values_list('pk', flat=True)), [1, 2, 3])
         for correo, tipo in tipo_esperado.items():
-            usuario = Usuario.objects.select_related('id_contrato').get(correo=correo)
+            usuario = Usuario_h.objects.select_related('id_contrato').get(correo=correo)
             self.assertIsNotNone(usuario.id_contrato, correo)
             self.assertEqual(usuario.id_contrato.tipo, tipo, correo)
 

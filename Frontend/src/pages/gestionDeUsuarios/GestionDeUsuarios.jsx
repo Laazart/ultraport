@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import authService from '../../services/auth';
 import './GestionDeUsuarios.css';
-import userService from '../../services/userService';
+import userService, { catalogoService, contratoService, nombreTipoContrato } from '../../services/userService';
 import { mensajeError } from '../../services/api';
+import SelectorCargos from './SelectorCargos';
 
 const RUTA_HOME = '/home';
 const ESPERA_BUSQUEDA_MS = 300;
+const SIN_CONTRATO = 'ninguno'; // valor de ?contrato= para usuarios sin contrato
 
 const GestionDeUsuarios = () => {
   const [usuario] = useState(() => authService.getCurrentUser());
@@ -21,7 +23,53 @@ const GestionDeUsuarios = () => {
   // servidor, con una pequeña espera para no pedir una página por tecla.
   const [busqueda, setBusqueda] = useState('');
   const [busquedaAplicada, setBusquedaAplicada] = useState('');
+  // Filtros: cargos (ids, vacío = todos) y contrato ('' = todos, 'ninguno' o id).
+  // Al cambiarlos se vuelve a la página 1.
+  const [puestos, setPuestos] = useState([]);
+  const [contrato, setContrato] = useState('');
+  const [puestosCatalogo, setPuestosCatalogo] = useState([]);
+  const [contratosCatalogo, setContratosCatalogo] = useState([]);
+  const [errorCatalogos, setErrorCatalogos] = useState('');
   const navigate = useNavigate();
+  const hayFiltros = Boolean(busquedaAplicada || puestos.length || contrato);
+
+  useEffect(() => {
+    if (!usuario) return undefined;
+    let vigente = true;
+    const cargarCatalogos = async () => {
+      const [resPuestos, resContratos] = await Promise.allSettled([
+        catalogoService.getPuestos(),
+        contratoService.getContratos(),
+      ]);
+      if (!vigente) return;
+      const fallidos = [];
+      if (resPuestos.status === 'fulfilled') setPuestosCatalogo(resPuestos.value);
+      else fallidos.push('cargos');
+      if (resContratos.status === 'fulfilled') {
+        const datos = resContratos.value;
+        setContratosCatalogo(Array.isArray(datos) ? datos : (datos?.results ?? []));
+      } else {
+        fallidos.push('contratos');
+      }
+      if (fallidos.length) {
+        console.error('Error al cargar filtros:', resPuestos.reason ?? resContratos.reason);
+        setErrorCatalogos(`No se pudieron cargar los ${fallidos.join(' ni los ')} para filtrar.`);
+      }
+    };
+    cargarCatalogos();
+    return () => {
+      vigente = false;
+    };
+  }, [usuario]);
+
+  const cambiarPuestos = (ids) => {
+    setPuestos(ids);
+    setPagina(1);
+  };
+  const cambiarContrato = (e) => {
+    setContrato(e.target.value);
+    setPagina(1);
+  };
 
   useEffect(() => {
     if (!usuario) navigate('/login');
@@ -45,7 +93,7 @@ const GestionDeUsuarios = () => {
       setCargando(true);
       setError('');
       try {
-        const data = await userService.getUsuarios({ pagina, busqueda: busquedaAplicada });
+        const data = await userService.getUsuarios({ pagina, busqueda: busquedaAplicada, puestos, contrato });
         if (!vigente) return;
         setListaUsuarios(data.results);
         setTotalUsuarios(data.count);
@@ -60,6 +108,7 @@ const GestionDeUsuarios = () => {
         console.error('Error al cargar los usuarios:', err);
         setError(mensajeError(err, 'No se pudieron cargar los usuarios.'));
         setListaUsuarios([]);
+        setTotalUsuarios(0);
       } finally {
         if (vigente) setCargando(false);
       }
@@ -68,7 +117,7 @@ const GestionDeUsuarios = () => {
     return () => {
       vigente = false;
     };
-  }, [usuario, pagina, busquedaAplicada]);
+  }, [usuario, pagina, busquedaAplicada, puestos, contrato]);
 
   const handleLogout = async () => {
     await authService.logout();
@@ -149,16 +198,39 @@ const GestionDeUsuarios = () => {
               onChange={(e) => setBusqueda(e.target.value)}
             />
           </div>
+          <div className="up-filtro">
+            <span id="filtro-cargo-etiqueta" className="up-filtro-etiqueta">Cargo</span>
+            <SelectorCargos
+              puestos={puestosCatalogo}
+              seleccionados={puestos}
+              onChange={cambiarPuestos}
+              idEtiqueta="filtro-cargo-etiqueta"
+            />
+          </div>
+          <div className="up-filtro">
+            <label htmlFor="filtro-contrato">Contrato</label>
+            <select id="filtro-contrato" className="form-select" value={contrato} onChange={cambiarContrato}>
+              <option value="">Todos</option>
+              {contratosCatalogo.map((c) => (
+                <option key={c.id_contrato} value={String(c.id_contrato)}>{nombreTipoContrato(c)}</option>
+              ))}
+              <option value={SIN_CONTRATO}>Sin contrato</option>
+            </select>
+          </div>
           <button onClick={handleNuevoUsuario} className="btn-primary d-flex align-items-center gap-2">
             <i className="bi bi-person-plus"></i> Nuevo Usuario
           </button>
         </div>
 
-        {error && (
+        {(error || errorCatalogos) && (
           <div className="alert alert-danger" style={{backgroundColor: 'rgba(226, 87, 76, 0.1)', color: '#F2867D', border: '1px solid #E2574C'}}>
-            {error}
+            {error || errorCatalogos}
           </div>
         )}
+
+        <p className="up-conteo mb-2" aria-live="polite">
+          {cargando ? 'Buscando usuarios...' : `${totalUsuarios} ${totalUsuarios === 1 ? 'usuario encontrado' : 'usuarios encontrados'}`}
+        </p>
 
         <div className="up-table-wrapper">
           <table className="table up-table align-middle mb-0">
@@ -168,6 +240,7 @@ const GestionDeUsuarios = () => {
                 <th>Nombre Completo</th>
                 <th>Correo</th>
                 <th>Telefono</th>
+                <th>Cargo</th>
                 <th>Contrato</th>
                 <th>Estado</th>
                 <th className="text-center">Acciones</th>
@@ -175,11 +248,11 @@ const GestionDeUsuarios = () => {
             </thead>
             <tbody>
               {cargando ? (
-                <tr><td colSpan="7" className="text-center py-4 text-light">Cargando usuarios...</td></tr>
+                <tr><td colSpan="8" className="text-center py-4 text-light">Cargando usuarios...</td></tr>
               ) : listaUsuarios.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="text-center py-4 text-muted">
-                    {busquedaAplicada ? 'No se encontraron usuarios.' : 'No hay usuarios registrados.'}
+                  <td colSpan="8" className="text-center py-4 text-muted">
+                    {hayFiltros ? 'No se encontraron usuarios con los filtros aplicados.' : 'No hay usuarios registrados.'}
                   </td>
                 </tr>
               ) : (
@@ -189,6 +262,13 @@ const GestionDeUsuarios = () => {
                     <td className="text-light">{u.nombres} {u.apellidos}</td>
                     <td><span className="rol-text">{u.correo}</span></td>
                     <td><span className="fw-medium">{u.telefono || <span className="text-muted">—</span>}</span></td>
+                    <td>
+                      {u.puestos?.length
+                        ? u.puestos.map((p) => (
+                          <span key={p.id_puesto} className="up-cargo-badge">{p.nombre_puesto}</span>
+                        ))
+                        : <span className="text-muted">—</span>}
+                    </td>
                     <td>{u.tipo_contrato || <span className="text-muted">Sin contrato</span>}</td>
                     <td>
                       <span className={`badge rounded-pill up-status-badge ${u.estado === 'activo' ? 'active' : 'inactive'}`}>
@@ -226,10 +306,7 @@ const GestionDeUsuarios = () => {
         </div>
 
         {totalUsuarios > 0 && (
-          <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-3 text-light">
-            <span className="text-muted">
-              {totalUsuarios} {totalUsuarios === 1 ? 'usuario' : 'usuarios'}
-            </span>
+          <div className="d-flex justify-content-end align-items-center flex-wrap gap-3 mt-3 text-light">
             <div className="d-flex align-items-center gap-3">
               <button
                 type="button"
