@@ -507,3 +507,106 @@ class VistaPreviaInasistenciasTests(_BaseReportes):
         hoja = load_workbook(BytesIO(resp.content)).active
         self.assertEqual(hoja['A2'].value, 'Período: 10-11-2026 al 20-11-2026 · Estado: Rechazado')
         self.assertTrue(hoja['A3'].value.startswith('Total de avisos: 1'))
+
+
+class BandejaReporteInasistenciasTests(_BaseReportes):
+    """
+    La bandeja del encargado usa la misma vista previa del reporte: cada fila trae
+    el bloque `aviso` (estado, adjunto, teléfono) y la respuesta avisa de los
+    pendientes que quedan fuera del período.
+    """
+
+    URL_JSON = '/api/reportes/inasistencias/datos/'
+    RANGO = {'desde': '2026-11-10', 'hasta': '2026-11-20'}
+    _aviso = ReporteInasistenciasTests._aviso
+
+    def setUp(self):
+        super().setUp()
+        self.companero.telefono = '912345678'
+        self.companero.save()
+        self.dentro = self._aviso(self.companero, 'Dentro', date(2026, 11, 12), date(2026, 11, 14),
+                                  estado=NotificacionInasistencia.PENDIENTE)
+        self.aprobado = self._aviso(self.trabajador, 'Aprobado dentro', date(2026, 11, 15))
+        # Pendientes fuera del período (uno antes, uno después) y uno aprobado fuera.
+        self._aviso(self.companero, 'Pendiente antes', date(2026, 10, 28), date(2026, 11, 2),
+                    estado=NotificacionInasistencia.PENDIENTE)
+        self._aviso(self.trabajador, 'Pendiente despues', date(2026, 11, 25), date(2026, 11, 27),
+                    estado=NotificacionInasistencia.PENDIENTE)
+        self._aviso(self.trabajador, 'Aprobado fuera', date(2026, 12, 3))
+
+    def _fila(self, datos, motivo):
+        return next(f for f in datos['filas'] if f['Motivo'] == motivo)
+
+    def test_filas_traen_el_bloque_aviso(self):
+        datos = self._get(self.encargado, self.URL_JSON, **self.RANGO).data
+        fila = self._fila(datos, 'Dentro')
+        self.assertEqual(fila['id_notificacion'], self.dentro.pk)
+        self.assertEqual(fila['aviso'], {'estado': 'pendiente', 'url_adjunto': None, 'telefono': '912345678'})
+        self.assertEqual(self._fila(datos, 'Aprobado dentro')['aviso']['estado'], 'aprobado')
+
+    def test_url_adjunto_absoluta_como_en_la_bandeja(self):
+        import shutil
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+
+        carpeta = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, carpeta, ignore_errors=True)
+        with override_settings(MEDIA_ROOT=carpeta):
+            self.dentro.url_adjunto = SimpleUploadedFile(
+                'respaldo.pdf', b'%PDF-1.4', content_type='application/pdf')
+            self.dentro.save()
+            url_json = self._fila(self._get(self.encargado, self.URL_JSON, **self.RANGO).data,
+                                  'Dentro')['aviso']['url_adjunto']
+            url_bandeja = next(
+                a['url_adjunto'] for a in self._get(self.encargado, '/api/inasistencias/').data
+                if a['id_notificacion'] == self.dentro.pk)
+        self.assertTrue(url_json.startswith('http'))
+        self.assertEqual(url_json, url_bandeja)
+
+    def test_sin_ver_datos_personales_no_hay_telefono(self):
+        from usuarios.permissions import PERMISOS_POR_ROL, Permisos
+        sin_datos = PERMISOS_POR_ROL[Roles.PLANIFICADOR] - {Permisos.VER_DATOS_PERSONALES}
+        with mock.patch.dict(PERMISOS_POR_ROL, {Roles.PLANIFICADOR: sin_datos}):
+            datos = self._get(self.encargado, self.URL_JSON, **self.RANGO).data
+        self.assertIsNone(self._fila(datos, 'Dentro')['aviso']['telefono'])
+        self.assertNotIn('912345678', str(datos))
+
+    def test_pendientes_fuera_del_periodo(self):
+        datos = self._get(self.encargado, self.URL_JSON, **self.RANGO).data
+        self.assertEqual(datos['pendientes_fuera_del_periodo'], {
+            'cantidad': 2, 'desde_mas_antiguo': '2026-10-28', 'hasta_mas_reciente': '2026-11-27'})
+
+    def test_ampliar_al_periodo_sugerido_los_incluye(self):
+        fuera = self._get(self.encargado, self.URL_JSON, **self.RANGO).data['pendientes_fuera_del_periodo']
+        datos = self._get(self.encargado, self.URL_JSON, estado='pendiente',
+                          desde=fuera['desde_mas_antiguo'], hasta=fuera['hasta_mas_reciente']).data
+        self.assertCountEqual([f['Motivo'] for f in datos['filas']],
+                              ['Dentro', 'Pendiente antes', 'Pendiente despues'])
+        self.assertEqual(datos['pendientes_fuera_del_periodo']['cantidad'], 0)
+        self.assertIsNone(datos['pendientes_fuera_del_periodo']['desde_mas_antiguo'])
+
+    def test_sin_pendientes_fuera(self):
+        datos = self._get(self.encargado, self.URL_JSON, desde='2026-10-01', hasta='2026-11-30').data
+        self.assertEqual(datos['pendientes_fuera_del_periodo']['cantidad'], 0)
+
+    def test_tras_aprobar_el_resumen_refleja_el_cambio(self):
+        antes = self._get(self.encargado, self.URL_JSON, **self.RANGO).data['resumen']
+        self.assertEqual(antes, {'total': 2, 'aprobados': 1, 'pendientes': 1, 'rechazados': 0})
+
+        resp = self.client.patch(f'/api/inasistencias/{self.dentro.pk}/estado/',
+                                 {'estado': 'aprobado'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+
+        despues = self._get(self.encargado, self.URL_JSON, **self.RANGO).data
+        self.assertEqual(despues['resumen'], {'total': 2, 'aprobados': 2, 'pendientes': 0, 'rechazados': 0})
+        self.assertEqual(self._fila(despues, 'Dentro')['aviso']['estado'], 'aprobado')
+        self.assertEqual(self._fila(despues, 'Dentro')['Estado'], 'Aprobado')
+        # Con el filtro "pendiente" (el de la bandeja) el aviso ya no aparece.
+        pendientes = self._get(self.encargado, self.URL_JSON, estado='pendiente', **self.RANGO).data
+        self.assertEqual(pendientes['filas'], [])
+
+    def test_pdf_y_excel_no_incluyen_el_bloque_aviso(self):
+        resp_xlsx = self._get(self.encargado, ReporteInasistenciasTests.URL_XLSX, **self.RANGO)
+        self.assertNotIn('aviso', _encabezado_xlsx(resp_xlsx))
+        self.assertNotIn('912345678', _textos_xlsx(resp_xlsx))

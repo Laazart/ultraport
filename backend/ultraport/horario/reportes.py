@@ -135,19 +135,44 @@ def _horario_bloque(bloque):
     return f'{bloque.hora_inicio:%H:%M} a {bloque.hora_termino:%H:%M}'
 
 
+def _cruza_rango(desde, hasta):
+    """Condición: el período [fecha_inicio, fecha_fin] del aviso se cruza con [desde, hasta]."""
+    return Q(fecha_inicio__lte=hasta) & (
+        Q(fecha_fin__gte=desde) | Q(fecha_fin__isnull=True, fecha_inicio__gte=desde)
+    )
+
+
 def inasistencias_en_rango(desde, hasta, estado=None):
     """Avisos cuyo período [fecha_inicio, fecha_fin] se cruza con [desde, hasta]."""
     qs = (
         NotificacionInasistencia.objects
         .select_related('id_usuario')
         .prefetch_related('bloques')
-        .filter(fecha_inicio__lte=hasta)
-        .filter(Q(fecha_fin__gte=desde) | Q(fecha_fin__isnull=True, fecha_inicio__gte=desde))
+        .filter(_cruza_rango(desde, hasta))
         .order_by('fecha_inicio', 'id_notificacion')
     )
     if estado:
         qs = qs.filter(estado=estado)
     return list(qs)
+
+
+def pendientes_fuera_del_periodo(desde, hasta):
+    """
+    Avisos pendientes que NO se cruzan con [desde, hasta], para que la bandeja
+    avise que hay trabajo fuera del período. Devuelve la cantidad y el período
+    mínimo que los incluye a todos (para "Ampliar período").
+    """
+    fuera = NotificacionInasistencia.objects.filter(
+        estado=NotificacionInasistencia.PENDIENTE,
+    ).exclude(_cruza_rango(desde, hasta))
+    fechas = list(fuera.values_list('fecha_inicio', 'fecha_fin'))
+    if not fechas:
+        return {'cantidad': 0, 'desde_mas_antiguo': None, 'hasta_mas_reciente': None}
+    return {
+        'cantidad': len(fechas),
+        'desde_mas_antiguo': min(inicio for inicio, _ in fechas).isoformat(),
+        'hasta_mas_reciente': max(fin or inicio for inicio, fin in fechas).isoformat(),
+    }
 
 
 def _datos_inasistencia(n):
@@ -213,17 +238,39 @@ def _valor_json(valor):
     return valor
 
 
-def json_inasistencias(desde, hasta, estado=None, completo=True):
-    """Vista previa en pantalla: mismos datos y columnas que el PDF y el Excel."""
+def _datos_aviso(n, completo, request=None):
+    """Lo que la bandeja necesita para actuar sobre la fila (no va al PDF ni al Excel)."""
+    url = None
+    if n.url_adjunto:
+        # Igual que el serializer de avisos: URL absoluta si hay request.
+        url = request.build_absolute_uri(n.url_adjunto.url) if request else n.url_adjunto.url
+    return {
+        'estado': n.estado,
+        'url_adjunto': url,
+        'telefono': n.id_usuario.telefono if completo else None,
+    }
+
+
+def json_inasistencias(desde, hasta, estado=None, completo=True, request=None):
+    """
+    Vista previa en pantalla (Reportes y bandeja de inasistencias): mismas filas y
+    columnas que el PDF y el Excel, más el bloque `aviso` de cada fila para las
+    acciones de la bandeja y los pendientes que quedan fuera del período.
+    """
     reporte = reporte_inasistencias(desde, hasta, estado, completo)
     nombres = [nombre for nombre, _ in reporte['columnas']]
     return {
         'periodo': {'desde': desde.isoformat(), 'hasta': hasta.isoformat(), 'texto': reporte['periodo']},
         'estado': estado,
         'resumen': reporte['resumen'],
+        'pendientes_fuera_del_periodo': pendientes_fuera_del_periodo(desde, hasta),
         'columnas': nombres,
         'filas': [
-            {'id_notificacion': n.pk, **{nombre: _valor_json(datos.get(nombre)) for nombre in nombres}}
+            {
+                'id_notificacion': n.pk,
+                **{nombre: _valor_json(datos.get(nombre)) for nombre in nombres},
+                'aviso': _datos_aviso(n, completo, request),
+            }
             for n, datos in zip(reporte['registros'], reporte['datos'])
         ],
     }

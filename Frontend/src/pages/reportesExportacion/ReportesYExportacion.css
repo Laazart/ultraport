@@ -1,82 +1,13 @@
+/* Estilos propios de la página de Reportes. Los filtros, la vista previa y las
+   descargas (rep-filtros, rep-campo, rep-acciones, rep-aviso...) están en
+   components/reporteInasistencias/ReporteInasistencias.css. */
+
 .rep-panel { display: flex; flex-direction: column; gap: 12px; }
 
 .rep-descripcion { margin: 0; }
 
 .rep-select { min-width: 260px; max-width: 360px; }
 
-.rep-filtros {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.rep-campo {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: #7E90A8;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.rep-campo .gm-input { max-width: none; width: 100%; }
-
-.rep-acciones { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 8px; }
-
-.rep-aviso {
-  margin: 0;
-  font-size: 13px;
-  color: #F2867D;
-}
-
-.rep-input-error { border-color: #E2574C !important; }
-
-/* Vista previa del reporte de inasistencias */
-.rep-vista { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
-
-.rep-periodo { margin: 0; color: #E9EEF5; font-size: 14px; font-weight: 600; }
-.rep-periodo .bi { color: #F2A63D; }
-
-.rep-resumen {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.rep-resumen-tarjeta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
-  border: 1px solid #1E3349;
-  border-radius: 10px;
-  background: #0A1420;
-}
-
-.rep-resumen-numero { font-size: 22px; font-weight: 700; color: #E9EEF5; line-height: 1.1; }
-.rep-resumen-etiqueta { font-size: 12px; color: #7E90A8; }
-.rep-resumen-aprobado .rep-resumen-numero { color: #6FCF97; }
-.rep-resumen-pendiente .rep-resumen-numero { color: #F2A63D; }
-.rep-resumen-rechazado .rep-resumen-numero { color: #F2867D; }
-
-.rep-tabla-scroll {
-  max-height: 420px;
-  overflow: auto;
-  border: 1px solid #1E3349;
-  border-radius: 10px;
-}
-
-.rep-tabla th,
-.rep-tabla td { padding: 8px 10px; vertical-align: top; }
-.rep-tabla thead th { position: sticky; top: 0; background: #101C2C; z-index: 1; }
-.rep-tabla tbody tr + tr td { border-top: 1px solid #1E3349; }
-
-/* Mientras llega el reporte de un rango nuevo, el anterior se atenúa. */
-.rep-actualizando { opacity: 0.55; transition: opacity 0.15s; }
-
 @media (max-width: 768px) {
-  .rep-filtros { grid-template-columns: 1fr; }
-  .rep-resumen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rep-select { min-width: 0; width: 100%; max-width: none; }
 }

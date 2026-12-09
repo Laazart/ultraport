@@ -389,6 +389,6 @@ class ReporteInasistenciasView(APIView):
             return Response({'detail': error}, status=status.HTTP_400_BAD_REQUEST)
         completo = tiene_permiso(request.user, Permisos.VER_DATOS_PERSONALES)
         if self.formato == 'json':
-            return Response(json_inasistencias(*filtros, completo=completo))
+            return Response(json_inasistencias(*filtros, completo=completo, request=request))
         generar = xlsx_inasistencias if self.formato == 'xlsx' else pdf_inasistencias
         return generar(*filtros, completo=completo)

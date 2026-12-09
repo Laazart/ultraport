@@ -4,8 +4,12 @@ import authService from '../../services/auth';
 import TextoRol from '../../components/TextoRol';
 import horarioService from '../../services/horario';
 import { mensajeError } from '../../services/api';
+import PanelReporteInasistencias from '../../components/reporteInasistencias/PanelReporteInasistencias';
+import { formatearFecha } from '../../components/reporteInasistencias/formato';
 import '../home/home.css';
 import '../mallaDeTurnos/gestionMalla.css';
+// rep-filtros, rep-campo y rep-acciones también los usa el panel de malla.
+import '../../components/reporteInasistencias/ReporteInasistencias.css';
 import './ReportesYExportacion.css';
 
 const RUTA_HOME = '/home';
@@ -17,91 +21,15 @@ const FORMATOS = [
   { valor: 'xlsx', etiqueta: 'Descargar Excel', icono: 'bi-file-earmark-excel' },
 ];
 
-const hoyISO = () => new Date().toLocaleDateString('en-CA');
-
-const primerDiaDelMesISO = () => {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1).toLocaleDateString('en-CA');
-};
-
-const formatearFecha = (iso) => {
-  const [a, m, d] = iso.split('-');
-  return `${d}-${m}-${a}`;
-};
-
-// Valores de la vista previa: fechas ISO del backend al formato del PDF/Excel.
-const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const RE_FECHA_HORA = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/;
-const formatearValor = (valor) => {
-  if (valor == null || valor === '') return '—';
-  const texto = String(valor);
-  const conHora = texto.match(RE_FECHA_HORA);
-  if (conHora) return `${formatearFecha(conHora[1])} ${conHora[2]}`;
-  if (RE_FECHA.test(texto)) return formatearFecha(texto);
-  return texto;
-};
-
-const CLASE_ESTADO = {
-  Aprobado: 'gm-badge-confirmado',
-  Pendiente: 'gm-badge-borrador',
-  Rechazado: 'gm-badge-rechazado',
-};
-
-const TARJETAS_RESUMEN = [
-  { clave: 'total', etiqueta: 'Total de avisos', clase: '' },
-  { clave: 'aprobados', etiqueta: 'Aprobados', clase: 'rep-resumen-aprobado' },
-  { clave: 'pendientes', etiqueta: 'Pendientes', clase: 'rep-resumen-pendiente' },
-  { clave: 'rechazados', etiqueta: 'Rechazados', clase: 'rep-resumen-rechazado' },
-];
-
-const ETIQUETA_ESTADO = { pendiente: 'Pendiente', aprobado: 'Aprobado', rechazado: 'Rechazado' };
-
 const ReportesYExportacion = () => {
   const [usuario, setUsuario] = useState(null);
   const [mallasPublicadas, setMallasPublicadas] = useState([]);
   const [cargandoMallas, setCargandoMallas] = useState(true);
   const [mallaId, setMallaId] = useState('');
   const [bloque, setBloque] = useState('');
-  const [desde, setDesde] = useState(primerDiaDelMesISO());
-  const [hasta, setHasta] = useState(hoyISO());
-  const [estado, setEstado] = useState('');
   const [descargando, setDescargando] = useState('');
   const [error, setError] = useState('');
-  // Vista previa del reporte de inasistencias para el rango y estado elegidos.
-  const [vista, setVista] = useState(null);
-  const [cargandoVista, setCargandoVista] = useState(false);
-  const [errorVista, setErrorVista] = useState('');
   const navigate = useNavigate();
-
-  const errorDesde = desde ? '' : 'Indica la fecha "desde".';
-  const errorHasta = hasta ? '' : 'Indica la fecha "hasta".';
-  const rangoInvalido = Boolean(desde && hasta && desde > hasta);
-  const filtrosValidos = !errorDesde && !errorHasta && !rangoInvalido;
-
-  useEffect(() => {
-    // Con filtros inválidos no se pide nada; la vista se oculta al renderizar.
-    if (!usuario || !filtrosValidos) return undefined;
-    // Si llega la respuesta de un rango anterior, se descarta.
-    let vigente = true;
-    const cargarVista = async () => {
-      setCargandoVista(true);
-      setErrorVista('');
-      try {
-        const datos = await horarioService.previsualizarInasistencias({ desde, hasta, estado });
-        if (vigente) setVista(datos);
-      } catch (err) {
-        if (!vigente) return;
-        setVista(null);
-        setErrorVista(mensajeError(err, 'No se pudo cargar la vista previa del reporte.'));
-      } finally {
-        if (vigente) setCargandoVista(false);
-      }
-    };
-    cargarVista();
-    return () => {
-      vigente = false;
-    };
-  }, [usuario, desde, hasta, estado, filtrosValidos]);
 
   useEffect(() => {
     const currentUser = authService.getCurrentUser();
@@ -149,15 +77,6 @@ const ReportesYExportacion = () => {
       )
     );
   };
-
-  const exportarInasistencias = (formato) =>
-    descargar(`inasistencias-${formato}`, () =>
-      horarioService.descargarArchivo(
-        `reportes/inasistencias/${formato}/`,
-        { desde, hasta, estado: estado || undefined },
-        `inasistencias_${desde}_${hasta}.${formato}`,
-      )
-    );
 
   const botonesDescarga = (reporte, exportar, deshabilitado) =>
     FORMATOS.map((f) => (
@@ -275,112 +194,7 @@ const ReportesYExportacion = () => {
             Historial de ausencias registradas, filtrado por rango de fechas y estado.
             La tabla muestra lo mismo que el PDF y el Excel.
           </p>
-
-          <div className="rep-filtros">
-            <label className="rep-campo">
-              <span>Desde</span>
-              <input
-                type="date"
-                className={`gm-input ${errorDesde || rangoInvalido ? 'rep-input-error' : ''}`}
-                value={desde}
-                max={hasta || undefined}
-                required
-                aria-invalid={Boolean(errorDesde || rangoInvalido)}
-                onChange={(e) => setDesde(e.target.value)}
-              />
-              {errorDesde && <small className="rep-aviso">{errorDesde}</small>}
-            </label>
-            <label className="rep-campo">
-              <span>Hasta</span>
-              <input
-                type="date"
-                className={`gm-input ${errorHasta || rangoInvalido ? 'rep-input-error' : ''}`}
-                value={hasta}
-                min={desde || undefined}
-                required
-                aria-invalid={Boolean(errorHasta || rangoInvalido)}
-                onChange={(e) => setHasta(e.target.value)}
-              />
-              {errorHasta && <small className="rep-aviso">{errorHasta}</small>}
-            </label>
-            <label className="rep-campo">
-              <span>Estado</span>
-              <select
-                className="gm-input"
-                value={estado}
-                onChange={(e) => setEstado(e.target.value)}
-              >
-                <option value="">Todos</option>
-                <option value="pendiente">Pendiente</option>
-                <option value="aprobado">Aprobado</option>
-                <option value="rechazado">Rechazado</option>
-              </select>
-            </label>
-          </div>
-
-          {rangoInvalido && (
-            <p className="rep-aviso">La fecha "desde" no puede ser posterior a "hasta".</p>
-          )}
-
-          {filtrosValidos && (
-            <div className="rep-vista" aria-live="polite" aria-busy={cargandoVista}>
-              <p className="rep-periodo">
-                <i className="bi bi-calendar-range"></i>{' '}
-                Período: {formatearFecha(desde)} al {formatearFecha(hasta)}
-                {estado && <span className="gm-muted"> · Estado: {ETIQUETA_ESTADO[estado]}</span>}
-              </p>
-
-              {errorVista ? (
-                <p className="rep-aviso">{errorVista}</p>
-              ) : cargandoVista && !vista ? (
-                <div className="gm-cargando">
-                  <span className="gm-spinner"></span> Cargando reporte...
-                </div>
-              ) : vista && (
-                <>
-                  <div className={`rep-resumen ${cargandoVista ? 'rep-actualizando' : ''}`}>
-                    {TARJETAS_RESUMEN.map((t) => (
-                      <div key={t.clave} className={`rep-resumen-tarjeta ${t.clase}`}>
-                        <span className="rep-resumen-numero">{vista.resumen[t.clave]}</span>
-                        <span className="rep-resumen-etiqueta">{t.etiqueta}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  {vista.filas.length === 0 ? (
-                    <p className="gm-muted">Sin avisos en el período.</p>
-                  ) : (
-                    <div className={`rep-tabla-scroll ${cargandoVista ? 'rep-actualizando' : ''}`}>
-                      <table className="gm-tabla rep-tabla">
-                        <thead>
-                          <tr>
-                            {vista.columnas.map((c) => <th key={c} scope="col">{c}</th>)}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {vista.filas.map((fila) => (
-                            <tr key={fila.id_notificacion}>
-                              {vista.columnas.map((c) => (
-                                <td key={c}>
-                                  {c === 'Estado' ? (
-                                    <span className={`gm-badge ${CLASE_ESTADO[fila[c]] ?? ''}`}>{fila[c]}</span>
-                                  ) : formatearValor(fila[c])}
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-
-          <div className="rep-acciones">
-            {botonesDescarga('inasistencias', exportarInasistencias, !filtrosValidos)}
-          </div>
+          {usuario && <PanelReporteInasistencias />}
         </section>
       </div>
     </div>
