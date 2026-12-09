@@ -412,7 +412,14 @@ const FormularioUsuario = () => {
                       placeholder={esModoEdicion ? "Dejar en blanco para no cambiarla" : "Mínimo 8 caracteres"}
                       required={!esModoEdicion}
                       minLength={8}
+                      autoComplete="new-password"
+                      aria-describedby={esModoEdicion ? "ayuda-password" : undefined}
                     />
+                    {esModoEdicion && (
+                      <div id="ayuda-password" className="form-text">
+                        Déjalo en blanco para mantener la contraseña actual.
+                      </div>
+                    )}
                 </div>
                 {/* derecha */}
                 <div className="col-md-6 mt-3 mt-md-0">

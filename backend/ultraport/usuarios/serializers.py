@@ -68,7 +68,8 @@ class RestablecerPasswordSerializer(serializers.Serializer):
         return value
 
 class UsuarioSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, required=False, min_length=8)
+    # Solo escritura: nunca sale en una respuesta (RF-02, RF-23). Al editar, vacía = se mantiene.
+    password = serializers.CharField(write_only=True, required=False, allow_blank=True, min_length=8)
     regex_celular_chile = RegexValidator(regex=r'^9\d{8}$', message="El número de celular debe tener 9 dígitos y comenzar con 9 (ej: 947492086).")
     telefono = serializers.CharField(
         max_length=9,
@@ -120,8 +121,11 @@ class UsuarioSerializer(serializers.ModelSerializer):
         return obj.id_contrato.get_tipo_display() if obj.id_contrato else None
 
     def validate(self, attrs):
-        if self.instance is None and not attrs.get('password'):
-            raise serializers.ValidationError({'password': 'La contraseña es obligatoria.'})
+        if not attrs.get('password'):
+            if self.instance is None:
+                raise serializers.ValidationError({'password': 'La contraseña es obligatoria.'})
+            # Edición con la contraseña en blanco: se conserva la actual.
+            attrs.pop('password', None)
         return attrs
 
     def create(self, validated_data):
