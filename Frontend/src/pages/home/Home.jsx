@@ -27,15 +27,6 @@ const MODULOS = [
     rolesPermitidos: [ROLES.ADMINISTRADOR, ROLES.PLANIFICADOR],
   },
   {
-    id: 'malla',
-    icon: 'bi-grid-3x3-gap',
-    titulo: 'Malla de Turnos',
-    desc: 'Ver y generar la cuadrilla del día',
-    ruta: '/malla',
-    rolesPermitidos: [],
-    // repetia le funcion de horario
-  },
-  {
     id: 'malla-gestion',
     icon: 'bi-calendar-plus',
     titulo: 'Gestión de Malla',
