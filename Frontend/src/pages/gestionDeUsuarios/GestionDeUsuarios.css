@@ -242,3 +242,15 @@
     max-width: none;
   }
 }
+/* Errores por campo en formularios (fondo oscuro: rojo claro para que se lea). */
+.up-input.is-invalid {
+  border-color: #E2574C;
+}
+.up-input.is-invalid:focus {
+  border-color: #E2574C;
+  box-shadow: 0 0 0 0.2rem rgba(226, 87, 76, 0.25);
+}
+.up-input.is-invalid ~ .invalid-feedback {
+  color: #F2867D;
+  font-size: 13px;
+}
