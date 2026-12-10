@@ -6,7 +6,7 @@ import horarioVistaService from '../../services/horarioVista';
 import horarioService from '../../services/horario';
 import { mensajeError } from '../../services/api';
 import VistaSemana from './VistaSemana';
-import { diaSemana, formatearFecha, hoyISO, rangoHorario, sumarDias } from './fechas';
+import { diaSemana, formatearFecha, hoyISO, rangoHorario, sumarDias } from '../../utils/fechas';
 import '../home/home.css';
 import './visualizacionHorario.css';
 

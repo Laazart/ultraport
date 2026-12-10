@@ -3,7 +3,7 @@ import horarioVistaService from '../../services/horarioVista';
 import { mensajeError } from '../../services/api';
 import {
   diaCorto, diaSemana, fechaCorta, formatearFecha, hoyISO, lunesDe, sumarDias,
-} from './fechas';
+} from '../../utils/fechas';
 
 // Estados de un día en "Mi semana" (los define el backend).
 const ESTADOS_DIA = {

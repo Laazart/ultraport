@@ -298,6 +298,14 @@ class MallaSerializer(serializers.ModelSerializer):
         fields = ['id_malla', 'fecha', 'estado', 'faenas', 'turnos']
 
 
+class MallaCalendarioSerializer(serializers.ModelSerializer):
+    """Solo lo que pinta el calendario de gestión: fecha y estado, sin turnos."""
+
+    class Meta:
+        model = Malla
+        fields = ['id_malla', 'fecha', 'estado']
+
+
 class IniciarPlanificacionSerializer(serializers.Serializer):
     fecha = serializers.DateField(required=False, help_text='Por defecto, mañana.')
     requerimientos = RequerimientoTurnoSerializer(many=True, allow_empty=False)
