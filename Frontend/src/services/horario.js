@@ -73,13 +73,6 @@ const horarioService = {
     return response.data;
   },
 
-  iniciarMalla: async (fecha, requerimientos) => {
-    const body = { requerimientos };
-    if (fecha) body.fecha = fecha;
-    const response = await http.post(`${API_URL}mallas/iniciar/`, body, getAuthHeaders());
-    return response.data;
-  },
-
   autocompletarMalla: async (id) => {
     const response = await http.post(`${API_URL}mallas/${id}/autocompletar/`, {}, getAuthHeaders());
     return response.data;
@@ -183,11 +176,27 @@ const horarioService = {
     await http.delete(`${API_URL}turnos/${idTurno}/`, getAuthHeaders());
   },
 
-  // Crea la malla del día con sus 3 bloques (201) o devuelve la existente (200).
-  iniciarDesdePlantilla: async (fecha) => {
+  // Crea la malla del día en blanco (201) o devuelve la existente (200).
+  iniciarMallaDelDia: async (fecha) => {
     const body = fecha ? { fecha } : {};
-    const response = await http.post(`${API_URL}mallas/iniciar-plantilla/`, body, getAuthHeaders());
+    const response = await http.post(`${API_URL}mallas/iniciar-dia/`, body, getAuthHeaders());
     return { malla: response.data, creada: response.status === 201 };
+  },
+
+  // Días con faenas que se pueden copiar en la malla y el sugerido.
+  opcionesCopiaFaenas: async (idMalla) => {
+    const response = await http.get(`${API_URL}mallas/${idMalla}/copiar-faenas/`, getAuthHeaders());
+    return response.data;
+  },
+
+  // Copia faenas y puestos de la malla de `fechaOrigen` (sin trabajadores).
+  copiarFaenas: async (idMalla, fechaOrigen) => {
+    const response = await http.post(
+      `${API_URL}mallas/${idMalla}/copiar-faenas/`,
+      { fecha_origen: fechaOrigen },
+      getAuthHeaders()
+    );
+    return response.data;
   },
 
 descargarArchivo: async (url, params, nombre) => {

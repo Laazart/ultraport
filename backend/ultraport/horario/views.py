@@ -7,22 +7,22 @@ from django.shortcuts import get_object_or_404
 from usuarios.permissions import Permisos, TienePermiso, tiene_permiso
 from .models import Area, BloqueTurno, Faena, NotificacionInasistencia, Malla, Turno, Asignacion
 from datetime import timedelta, date
-from .plantillas import PLANTILLA_BASE, BLOQUES_PLANTILLA
 from django.utils import timezone
 from rest_framework.decorators import action
 
 from .reglas import MSG_AVISO_PENDIENTE, avisos_que_cubren, evaluar_candidatos
 from .serializers_horario import FiltroFechaSerializer, RangoFechasSerializer, RangoLimitadoSerializer
 from .serializers import (
-    AsignacionSerializer, BloqueTurnoSerializer, IniciarPlanificacionSerializer, MallaSerializer, MoverAsignacionSerializer,
+    AsignacionSerializer, BloqueTurnoSerializer, CopiarFaenasSerializer, MallaSerializer, MoverAsignacionSerializer,
     MallaCalendarioSerializer,
     ReemplazarAsignacionSerializer, TurnoSerializer, CambiarEstadoSerializer, NotificacionInasistenciaSerializer,
     horario_de, nombre_turno, AreaSerializer, FaenaSerializer, CrearFaenaSerializer,
     EditarFaenaSerializer, MoverFaenaSerializer, AgregarPuestoSerializer, CambiarCuposSerializer,
 )
 from .services import (
-    asignar_usuario, autocompletar_malla, iniciar_planificacion, mover_asignacion,
+    asignar_usuario, autocompletar_malla, mover_asignacion,
     publicar_malla, quitar_asignacion, reemplazar_asignacion, iniciar_malla_del_dia,
+    copiar_faenas_de, malla_origen_para, mallas_para_copiar,
     agregar_puesto, cambiar_cupos, crear_faena, editar_faena, eliminar_faena, mover_faena, quitar_puesto,
     crear_inasistencia, cambiar_estado_inasistencia, conflictos_de_aviso,
 )
@@ -93,6 +93,10 @@ def _conflicto(asignacion):
         'estado_malla': turno.id_malla.estado,
     }
 
+# Días que ofrece el selector de "Copiar faenas de otro día".
+LIMITE_FECHAS_COPIA = 60
+
+
 def _manana():
     return timezone.localdate() + timedelta(days=1)
 
@@ -141,8 +145,9 @@ class MallaViewSet(viewsets.ReadOnlyModelViewSet):
         )
         return Response(MallaCalendarioSerializer(mallas, many=True).data)
 
-    @action(detail=False, methods=['post'], url_path='iniciar-plantilla')
-    def iniciar_plantilla(self, request):
+    @action(detail=False, methods=['post'], url_path='iniciar-dia')
+    def iniciar_dia(self, request):
+        """Crea la malla del día en blanco (201) o devuelve la que ya existe (200)."""
         fecha_str = request.data.get('fecha')
         filtro = FiltroFechaSerializer(data={'fecha': fecha_str} if fecha_str else {})
         filtro.is_valid(raise_exception=True)
@@ -150,26 +155,39 @@ class MallaViewSet(viewsets.ReadOnlyModelViewSet):
 
         existente = self.get_queryset().filter(fecha=fecha).first()
         if existente is not None:
-            return Response(
-                {**MallaSerializer(existente).data, 'copiada_de': None}, status=status.HTTP_200_OK,
-            )
+            return Response(MallaSerializer(existente).data, status=status.HTTP_200_OK)
 
-        # Copia faenas, puestos y cupos de la malla anterior (o usa la plantilla).
-        malla, origen = iniciar_malla_del_dia(fecha, actor=request.user)
-        return Response(
-            {**MallaSerializer(malla).data, 'copiada_de': origen.fecha if origen else None},
-            status=status.HTTP_201_CREATED,
-        )
-    @action(detail=False, methods=['post'], url_path='iniciar')
-    def iniciar(self, request):
-        serializer = IniciarPlanificacionSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        malla = iniciar_planificacion(
-            fecha=serializer.validated_data.get('fecha') or _manana(),
-            requerimientos=serializer.validated_data['requerimientos'],
-            creado_por=request.user,
-        )
+        malla = iniciar_malla_del_dia(fecha, actor=request.user)
         return Response(MallaSerializer(malla).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['get', 'post'], url_path='copiar-faenas')
+    def copiar_faenas(self, request, pk=None):
+        """
+        GET: días con faenas que se pueden copiar en esta malla y el sugerido
+        (el anterior más cercano con faenas). POST {fecha_origen}: copia las
+        faenas y puestos de ese día, sin trabajadores; solo en una malla sin faenas.
+        """
+        malla = get_object_or_404(Malla, pk=pk)
+        if request.method == 'GET':
+            sugerida = malla_origen_para(malla.fecha)
+            return Response({
+                'puede_copiar': not malla.faenas.exists(),
+                'sugerida': sugerida.fecha if sugerida else None,
+                'fechas': [
+                    {'id_malla': m.pk, 'fecha': m.fecha, 'estado': m.estado, 'faenas': m.total_faenas}
+                    for m in mallas_para_copiar(malla)[:LIMITE_FECHAS_COPIA]
+                ],
+            })
+
+        serializer = CopiarFaenasSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        origen, faenas, puestos = copiar_faenas_de(
+            malla, serializer.validated_data['fecha_origen'], actor=request.user,
+        )
+        return Response({
+            'copiada_de': origen.fecha, 'faenas': faenas, 'puestos': puestos,
+            'malla': MallaSerializer(self.get_queryset().get(pk=malla.pk)).data,
+        })
 
     @action(detail=True, methods=['post'])
     def autocompletar(self, request, pk=None):

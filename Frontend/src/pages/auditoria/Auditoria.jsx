@@ -21,6 +21,10 @@ const ETIQUETAS_DETALLE = {
   fecha: 'Fecha',
   turnos: 'Turnos',
   plantilla: 'Plantilla',
+  origen: 'Origen',
+  malla_origen: 'Malla de origen',
+  fecha_origen: 'Copiada del día',
+  faenas: 'Faenas',
   asignados: 'Asignados',
   asignaciones_confirmadas: 'Confirmadas',
   usuario: 'Trabajador',
@@ -46,7 +50,15 @@ const ETIQUETAS_DETALLE = {
   quitados: 'quitados',
 };
 
+// Valores con código interno que se muestran con texto legible.
+const VALORES_LEGIBLES = {
+  en_blanco: 'En blanco',
+  copia: 'Copia de otro día',
+  plantilla: 'Plantilla',
+};
+
 const formatearValor = (valor) => {
+  if (typeof valor === 'string' && VALORES_LEGIBLES[valor]) return VALORES_LEGIBLES[valor];
   if (valor === null || valor === undefined || valor === '') return '—';
   if (typeof valor === 'boolean') return valor ? 'Sí' : 'No';
   if (Array.isArray(valor)) return valor.length ? valor.join(', ') : '—';

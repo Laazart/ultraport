@@ -16,8 +16,7 @@ from usuarios.models import (
 from usuarios.permissions import Roles
 from usuarios.tests import contrato_de_tipo
 from usuarios.validar_rut import calcular_digito_verificador
-from .models import Asignacion, BloqueTurno, Malla, NotificacionInasistencia, Turno
-from .plantillas import PLANTILLA_BASE
+from .models import Asignacion, BloqueTurno, Faena, Malla, NotificacionInasistencia, Turno
 from .fabricas_test import turno_de
 from .reglas import avisos_que_cubren, coberturas_por_estado, cubre
 from .serializers import TurnoSerializer
@@ -385,10 +384,10 @@ class MallaApiTests(_BaseMalla, APITestCase):
         self.assertEqual(resp.status_code, 403)
 
 
-class IniciarPlantillaApiTests(_BaseMalla, APITestCase):
-    """RF-16: iniciar la malla del día desde la plantilla y elegir turno."""
+class IniciarDiaApiTests(_BaseMalla, APITestCase):
+    """RF-15 y RF-16: la malla del día parte en blanco, con sus tres turnos para elegir."""
 
-    URL = '/api/mallas/iniciar-plantilla/'
+    URL = '/api/mallas/iniciar-dia/'
 
     def setUp(self):
         self._preparar()
@@ -402,29 +401,43 @@ class IniciarPlantillaApiTests(_BaseMalla, APITestCase):
     def _iniciar(self, fecha=None):
         return self.client.post(self.URL, {'fecha': fecha.isoformat()} if fecha else {}, format='json')
 
-    def test_crea_la_malla_con_los_tres_bloques(self):
+    def test_crea_la_malla_en_blanco_con_los_tres_turnos(self):
+        # Una malla anterior con faenas ya no se copia sola.
+        anterior = self._malla(self.futura - timedelta(days=1))
+        self._turno(anterior, self.primero)
+
         resp = self._iniciar(self.futura)
+
         self.assertEqual(resp.status_code, 201)
         malla = Malla.objects.get(pk=resp.data['id_malla'])
         self.assertEqual(malla.fecha, self.futura)
-        por_bloque = Counter(malla.turnos.values_list('id_bloque__orden_secuencia', flat=True))
-        self.assertEqual(set(por_bloque), {1, 2, 3})
-        for orden in (1, 2, 3):
-            self.assertEqual(por_bloque[orden], len(PLANTILLA_BASE))
-        ordenes_api = {t['bloque']['orden_secuencia'] for t in resp.data['turnos']}
-        self.assertEqual(ordenes_api, {1, 2, 3})
+        self.assertFalse(malla.faenas.exists())
+        self.assertFalse(malla.turnos.exists())
+        self.assertEqual((resp.data['faenas'], resp.data['turnos']), ([], []))
+        self.assertNotIn('copiada_de', resp.data)
+        # Los tres turnos (pestañas) vienen del catálogo de bloques.
+        bloques = self.client.get('/api/bloques/').data
+        self.assertEqual([b['orden_secuencia'] for b in bloques], [1, 2, 3])
+
+    def test_la_url_antigua_ya_no_existe(self):
+        for url in ('/api/mallas/iniciar-plantilla/', '/api/mallas/iniciar/'):
+            with self.subTest(url=url):
+                resp = self.client.post(url, {'fecha': self.futura.isoformat()}, format='json')
+                self.assertIn(resp.status_code, (404, 405))
+                self.assertFalse(Malla.objects.filter(fecha=self.futura).exists())
 
     def test_fecha_con_malla_existente_devuelve_la_misma_sin_duplicar(self):
         primera = self._iniciar(self.futura)
         turnos_antes = Turno.objects.count()
 
+        Faena.objects.create(id_malla_id=primera.data['id_malla'], id_bloque=self.primero, nombre='Buque')
         segunda = self._iniciar(self.futura)
 
         self.assertEqual(segunda.status_code, 200)
         self.assertEqual(segunda.data['id_malla'], primera.data['id_malla'])
         self.assertEqual(Malla.objects.filter(fecha=self.futura).count(), 1)
         self.assertEqual(Turno.objects.count(), turnos_antes)
-        self.assertEqual(len(segunda.data['turnos']), len(primera.data['turnos']))
+        self.assertEqual([f['nombre'] for f in segunda.data['faenas']], ['Buque'])
 
     def test_malla_existente_de_hoy_se_abre_aunque_no_sea_futura(self):
         hoy = timezone.localdate()

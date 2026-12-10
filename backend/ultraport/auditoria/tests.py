@@ -81,30 +81,15 @@ class AuditoriaMallaYAsignacionesTests(_BaseAuditoria, APITestCase):
 
     # --- Malla ---
 
-    def test_iniciar_con_plantilla(self):
-        resp = self.client.post('/api/mallas/iniciar-plantilla/', {'fecha': self.futura.isoformat()}, format='json')
+    def test_iniciar_en_blanco(self):
+        resp = self.client.post('/api/mallas/iniciar-dia/', {'fecha': self.futura.isoformat()}, format='json')
         self.assertEqual(resp.status_code, 201)
         registro = self.assertRegistro(Acciones.MALLA_INICIAR, Entidades.MALLA, resp.data['id_malla'])
-        self.assertTrue(registro.detalle['plantilla'])
-        self.assertEqual(registro.detalle['origen'], 'plantilla')
-        self.assertEqual(registro.detalle['fecha'], self.futura.isoformat())
-        self.assertGreater(registro.detalle['turnos'], 0)
-
-    def test_iniciar_manual(self):
-        resp = self.client.post('/api/mallas/iniciar/', {
-            'fecha': self.futura.isoformat(),
-            'requerimientos': [{'id_bloque': self.primero.pk, 'id_puesto': self.puesto.pk, 'cupos': 2}],
-        }, format='json')
-        self.assertEqual(resp.status_code, 201, resp.data)
-        registro = self.assertRegistro(Acciones.MALLA_INICIAR, Entidades.MALLA, resp.data['id_malla'])
-        self.assertEqual(registro.detalle, {'fecha': self.futura.isoformat(), 'turnos': 1, 'plantilla': False})
+        self.assertEqual(registro.detalle, {'fecha': self.futura.isoformat(), 'origen': 'en_blanco'})
 
     def test_iniciar_fallido_no_registra(self):
-        self._malla(self.futura)
-        resp = self.client.post('/api/mallas/iniciar/', {
-            'fecha': self.futura.isoformat(),
-            'requerimientos': [{'id_bloque': self.primero.pk, 'id_puesto': self.puesto.pk, 'cupos': 2}],
-        }, format='json')
+        pasada = timezone.localdate() - timedelta(days=1)
+        resp = self.client.post('/api/mallas/iniciar-dia/', {'fecha': pasada.isoformat()}, format='json')
         self.assertEqual(resp.status_code, 400)
         self.assertFalse(self._registros().exists())
 
@@ -596,16 +581,34 @@ class AuditoriaFaenasTests(_BaseAuditoria, APITestCase):
     def _faena(self, nombre='Terminal 1', **extra):
         return faena_de(self.malla, self.segundo, nombre, **extra)
 
-    def test_iniciar_copiando_registra_origen(self):
+    def test_copiar_faenas_registra_origen_y_conteos(self):
+        anterior = self._malla(self.futura - timedelta(days=1))
+        faena = faena_de(anterior, self.primero, 'Buque')
+        turno_de(anterior, self.primero, self.puesto, faena=faena)
+        turno_de(anterior, self.primero, Puesto.objects.create(nombre_puesto='Tarjador auditoría'), faena=faena)
+        destino = self._malla(self.futura + timedelta(days=1))
+        resp = self.client.post(
+            f'/api/mallas/{destino.pk}/copiar-faenas/', {'fecha_origen': anterior.fecha.isoformat()}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        registro = self.assertRegistro(Acciones.MALLA_COPIAR_FAENAS, Entidades.MALLA, destino.pk)
+        self.assertEqual(registro.detalle, {
+            'fecha': destino.fecha.isoformat(), 'malla_origen': anterior.pk,
+            'fecha_origen': anterior.fecha.isoformat(), 'faenas': 1, 'puestos': 2,
+        })
+        # La copia no deja registros sueltos de cada faena o puesto creado.
+        self.assertFalse(self._registros(Acciones.FAENA_CREAR).exists())
+        self.assertFalse(self._registros(Acciones.TURNO_AGREGAR).exists())
+
+    def test_copia_rechazada_no_registra(self):
+        # self.malla ya tiene una faena: la copia se rechaza.
+        self._faena()
         anterior = self._malla(self.futura - timedelta(days=1))
         turno_de(anterior, self.primero, self.puesto, faena=faena_de(anterior, self.primero, 'Buque'))
-        nueva = self.futura + timedelta(days=1)
-        resp = self.client.post('/api/mallas/iniciar-plantilla/', {'fecha': nueva.isoformat()}, format='json')
-        self.assertEqual(resp.status_code, 201, resp.data)
-        registro = self.assertRegistro(Acciones.MALLA_INICIAR, Entidades.MALLA, resp.data['id_malla'])
-        self.assertEqual(registro.detalle['origen'], 'copia')
-        self.assertEqual(registro.detalle['malla_origen'], anterior.pk)
-        self.assertEqual(registro.detalle['turnos'], 1)
+        resp = self.client.post(
+            f'/api/mallas/{self.malla.pk}/copiar-faenas/', {'fecha_origen': anterior.fecha.isoformat()},
+            format='json')
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(self._registros(Acciones.MALLA_COPIAR_FAENAS).exists())
 
     def test_crear_faena(self):
         resp = self.client.post('/api/faenas/', {

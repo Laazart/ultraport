@@ -7,6 +7,7 @@ import { mensajeError } from '../../services/api';
 import BotonCargando from '../../components/BotonCargando';
 import { catalogoService } from '../../services/userService';
 import FaenaMalla, { EdicionPuesto, NuevaFaena } from './FaenaMalla';
+import CopiarFaenas from './CopiarFaenas';
 import Calendario from '../../components/calendario/Calendario';
 import { diasVisibles } from '../../components/calendario/periodo';
 import { diaSemana, formatearFecha, hoyISO } from '../../utils/fechas';
@@ -121,7 +122,7 @@ const GestionMalla = () => {
   const [diaSinMalla, setDiaSinMalla] = useState(null);
   const [malla, setMalla] = useState(null);
   const [fecha, setFecha] = useState('');
-  // Turno (orden_secuencia) elegido en "Nueva planificación".
+  // Turno (orden_secuencia) que se abre al iniciar la malla; viene del enlace ?turno=N.
   const [turnoNuevo, setTurnoNuevo] = useState(TURNO_POR_DEFECTO);
   const [bloquesCatalogo, setBloquesCatalogo] = useState([]);
   // Copia del catálogo para abrir un ?turno=N tras una carga asíncrona (sin
@@ -291,29 +292,34 @@ const GestionMalla = () => {
     }
   };
 
-  // Crea la malla del día (3 bloques) y la abre en el turno elegido. Si ya
-  // existe una malla para esa fecha, la abre en ese turno en vez de fallar.
-  const handleIniciarPlantilla = (fechaObjetivo = fecha) =>
+  // Crea la malla del día en blanco (sus 3 turnos, sin faenas) y la abre. Si
+  // ya existe una malla para esa fecha, la abre en vez de fallar. Sin
+  // argumento usa la fecha del panel; el calendario pasa el día elegido.
+  const handleIniciarDia = (fechaObjetivo = fecha) =>
     ejecutar(async () => {
       const yaListada = fechaObjetivo ? mallasPorFecha[fechaObjetivo] : null;
       let resultado;
       let existia = true;
-      let copiadaDe = null;
       if (yaListada) {
         resultado = await horarioService.obtenerMalla(yaListada.id_malla);
       } else {
-        const { malla: m, creada } = await horarioService.iniciarDesdePlantilla(fechaObjetivo);
+        const { malla: m, creada } = await horarioService.iniciarMallaDelDia(fechaObjetivo);
         resultado = m;
         existia = !creada;
-        copiadaDe = creada ? m.copiada_de : null;
       }
       abrirMalla(resultado, turnoNuevo);
       if (existia) {
-        setAviso(`Ya existía una malla para el ${formatearFecha(resultado.fecha)}; se abrió en el ${turnoNuevo}° turno.`);
-      } else if (copiadaDe) {
-        setAviso(`Se copiaron las faenas, puestos y cupos de la malla del ${formatearFecha(copiadaDe)}.`);
+        setAviso(`Ya existía una malla para el ${formatearFecha(resultado.fecha)}; se abrió esa malla.`);
       }
     }, 'iniciar');
+
+  // Tras copiar las faenas de otro día: muestra la malla copiada en el mismo turno.
+  const handleFaenasCopiadas = ({ malla: actualizada, copiada_de: origen, faenas, puestos: total }) => {
+    abrirMalla(actualizada, ordenDeBloque(actualizada, bloqueActivo, catalogoRef.current));
+    setAviso(
+      `Se copiaron ${faenas} faena(s) y ${total} puesto(s) del ${formatearFecha(origen)}, sin trabajadores asignados.`
+    );
+  };
 
   const handleAutocompletar = () =>
     ejecutar(async () => {
@@ -467,29 +473,10 @@ const GestionMalla = () => {
     return esPlanificable(dia) ? `${base}: sin malla, iniciar planificación` : `${base}: sin malla`;
   };
 
-  const renderSelectorTurno = (etiqueta) => (
-    <select
-      className="gm-input"
-      aria-label={etiqueta}
-      value={turnoNuevo}
-      onChange={(e) => setTurnoNuevo(Number(e.target.value))}
-      disabled={bloquesCatalogo.length === 0}
-    >
-      {bloquesCatalogo.length === 0 ? (
-        <option value={turnoNuevo}>Cargando turnos...</option>
-      ) : (
-        bloquesCatalogo.map((b) => (
-          <option key={b.id_bloque} value={b.orden_secuencia}>
-            {nombreTurno(b)} · {horarioBloque(b)}
-          </option>
-        ))
-      )}
-    </select>
-  );
-
   const publicada = malla?.estado === 'publicada';
   const puedeRevisarAvisos = ROLES_GESTION_AVISOS.includes(usuario?.id_rol);
   const editable = Boolean(malla) && !cargando;
+  const mallaSinFaenas = Boolean(malla) && malla.faenas.length === 0;
 
   // Pestañas: los 3 turnos del catálogo (aunque alguno aún no tenga faenas).
   const bloques =
@@ -779,10 +766,9 @@ const GestionMalla = () => {
               value={fecha}
               onChange={(e) => setFecha(e.target.value)}
             />
-            {renderSelectorTurno('Turno a abrir')}
             <BotonCargando
               className="gm-btn gm-btn-primario"
-              onClick={() => handleIniciarPlantilla()}
+              onClick={() => handleIniciarDia()}
               disabled={cargando}
               cargando={accion === 'iniciar'}
               textoCargando="Iniciando..."
@@ -837,10 +823,9 @@ const GestionMalla = () => {
                 <strong>{diaSemana(diaSinMalla)} {formatearFecha(diaSinMalla)}</strong>. ¿Iniciar la planificación?
               </span>
               <div className="gm-row">
-                {renderSelectorTurno('Turno a abrir en el día elegido')}
                 <BotonCargando
                   className="gm-btn gm-btn-primario"
-                  onClick={() => handleIniciarPlantilla(diaSinMalla)}
+                  onClick={() => handleIniciarDia(diaSinMalla)}
                   disabled={cargando}
                   cargando={accion === 'iniciar'}
                   textoCargando="Iniciando..."
@@ -874,6 +859,12 @@ const GestionMalla = () => {
                   </div>
                 </div>
                 <div className="gm-acciones">
+                  <CopiarFaenas
+                    key={malla.id_malla}
+                    malla={malla}
+                    deshabilitado={!editable}
+                    onCopiada={handleFaenasCopiadas}
+                  />
                   <BotonCargando
                     className="gm-btn"
                     disabled={!editable}
@@ -918,8 +909,25 @@ const GestionMalla = () => {
                 })}
               </div>
 
-              {faenasDelBloque.length === 0 && (
-                <EstadoVacio icono="bi-geo-alt" texto="No hay faenas en este turno. Agrega la primera." />
+              {mallaSinFaenas ? (
+                <div className="gm-vacio-bloque gm-malla-vacia">
+                  <i className="bi bi-geo-alt"></i>
+                  <p>Esta malla no tiene faenas. Agrega una o copia las de otro día.</p>
+                  <div className="gm-malla-vacia-acciones">
+                    <NuevaFaena deshabilitado={!editable || !bloqueActivoObj} onCrear={handleCrearFaena} />
+                    <CopiarFaenas
+                      key={`vacia-${malla.id_malla}`}
+                      malla={malla}
+                      deshabilitado={!editable}
+                      enLinea
+                      onCopiada={handleFaenasCopiadas}
+                    />
+                  </div>
+                </div>
+              ) : (
+                faenasDelBloque.length === 0 && (
+                  <EstadoVacio icono="bi-geo-alt" texto="No hay faenas en este turno. Agrega la primera." />
+                )
               )}
               {faenasDelBloque.map((f, i) => {
                 const turnosFaena = turnosPorFaena[f.id_faena] ?? [];
@@ -946,7 +954,7 @@ const GestionMalla = () => {
                   </FaenaMalla>
                 );
               })}
-              {bloqueActivoObj && (
+              {bloqueActivoObj && !mallaSinFaenas && (
                 <NuevaFaena deshabilitado={!editable} onCrear={handleCrearFaena} />
               )}
             </section>

@@ -215,17 +215,6 @@ class TurnoSerializer(serializers.ModelSerializer):
             'con_aviso_pendiente': con(NotificacionInasistencia.PENDIENTE),
         }
         return AsignacionSerializer(activas, many=True, context=contexto).data
-class RequerimientoTurnoSerializer(serializers.ModelSerializer):
-    # Área general opcional: se crea una faena por (bloque, área).
-    id_area = serializers.PrimaryKeyRelatedField(
-        queryset=Area.objects.all(), required=False, allow_null=True,
-    )
-
-    class Meta:
-        model = Turno
-        fields = ['id_area', 'id_bloque', 'id_puesto', 'id_maquinaria_req', 'id_tipo_licencia_req', 'cupos']
-
-
 class AreaSerializer(serializers.ModelSerializer):
     class Meta:
         model = Area
@@ -306,9 +295,8 @@ class MallaCalendarioSerializer(serializers.ModelSerializer):
         fields = ['id_malla', 'fecha', 'estado']
 
 
-class IniciarPlanificacionSerializer(serializers.Serializer):
-    fecha = serializers.DateField(required=False, help_text='Por defecto, mañana.')
-    requerimientos = RequerimientoTurnoSerializer(many=True, allow_empty=False)
+class CopiarFaenasSerializer(serializers.Serializer):
+    fecha_origen = serializers.DateField(help_text='Día cuya malla se copia.')
 
 
 class ReemplazarAsignacionSerializer(serializers.Serializer):
