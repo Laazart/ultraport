@@ -13,6 +13,7 @@ class Acciones:
     MALLA_INICIAR = 'malla.iniciar'
     MALLA_AUTOCOMPLETAR = 'malla.autocompletar'
     MALLA_PUBLICAR = 'malla.publicar'
+    MALLA_COPIAR_FAENAS = 'malla.copiar_faenas'
 
     FAENA_CREAR = 'faena.crear'
     FAENA_RENOMBRAR = 'faena.renombrar'
@@ -43,6 +44,7 @@ ACCIONES = [
     (Acciones.MALLA_INICIAR, 'Iniciar malla'),
     (Acciones.MALLA_AUTOCOMPLETAR, 'Autocompletar malla'),
     (Acciones.MALLA_PUBLICAR, 'Publicar malla'),
+    (Acciones.MALLA_COPIAR_FAENAS, 'Copiar faenas de otro día'),
     (Acciones.FAENA_CREAR, 'Crear faena'),
     (Acciones.FAENA_RENOMBRAR, 'Editar faena'),
     (Acciones.FAENA_REORDENAR, 'Reordenar faena'),

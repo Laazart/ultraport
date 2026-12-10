@@ -1,4 +1,4 @@
-"""Faenas por turno (bloque) de cada malla: migración, copia al iniciar y servicios."""
+"""Faenas por turno (bloque) de cada malla: migración, copia desde otro día y servicios."""
 from datetime import date, timedelta
 
 from django.db import connection
@@ -12,10 +12,9 @@ from usuarios.models import Maquinaria, Puesto, Rol, Usuario, UsuarioPuesto
 from usuarios.permissions import Roles
 from .fabricas_test import faena_de, turno_de
 from .models import Area, Asignacion, BloqueTurno, Faena, FaenaInconsistente, Malla, Turno
-from .plantillas import PLANTILLA_BASE, TOTAL_CUPOS_POR_BLOQUE
 from .services import (
     agregar_puesto, cambiar_cupos, crear_faena, editar_faena, eliminar_faena,
-    iniciar_malla_del_dia, mover_asignacion, mover_faena, quitar_puesto,
+    mover_asignacion, mover_faena, quitar_puesto,
 )
 from .tests_malla import _BaseMalla, _rut_valido
 
@@ -116,10 +115,8 @@ class MigracionFaenasTests(TransactionTestCase):
         self.assertEqual(TurnoH.objects.get(pk=t_naves_3.pk).id_area_id, 1)
 
 
-class IniciarCopiaFaenasTests(_BaseMalla, APITestCase):
-    """Iniciar copia faenas, puestos y cupos de la malla anterior; si no hay, plantilla."""
-
-    URL = '/api/mallas/iniciar-plantilla/'
+class CopiarFaenasTests(_BaseMalla, APITestCase):
+    """RF-15: copiar las faenas de otro día en una malla en blanco, sin trabajadores."""
 
     def setUp(self):
         self._preparar()
@@ -128,11 +125,20 @@ class IniciarCopiaFaenasTests(_BaseMalla, APITestCase):
         self.naves = Area.objects.get(pk=1)
         self.grua = Maquinaria.objects.create(nombre_maquinaria='Grúa copia')
         self.otro_puesto = Puesto.objects.create(nombre_puesto='Tarjador copia')
+        self.destino = self._malla(self._dia(10))
 
     def _dia(self, n):
         return self.hoy + timedelta(days=n)
 
+    def _url(self, malla=None):
+        return f'/api/mallas/{(malla or self.destino).pk}/copiar-faenas/'
+
+    def _copiar(self, fecha, malla=None):
+        datos = {'fecha_origen': fecha.isoformat()} if fecha else {}
+        return self.client.post(self._url(malla), datos, format='json')
+
     def _malla_con_faenas(self, fecha, nombre):
+        """Faenas en el 1° y 3° turno (el 2° queda vacío), con una asignación en el 3°."""
         malla = self._malla(fecha)
         f1 = faena_de(malla, self.primero, nombre, area=self.naves, orden=2)
         f2 = faena_de(malla, self.primero, 'Buque María', orden=1)
@@ -151,41 +157,135 @@ class IniciarCopiaFaenasTests(_BaseMalla, APITestCase):
             for t in Turno.objects.filter(id_malla=malla).select_related('id_faena', 'id_bloque')
         )
 
-    def test_copia_faenas_puestos_y_cupos_de_la_malla_anterior_mas_reciente(self):
-        self._malla_con_faenas(self._dia(2), 'Terminal viejo')
-        anterior = self._malla_con_faenas(self._dia(5), 'Terminal 1')
-        self._malla_con_faenas(self._dia(20), 'Terminal futuro')  # posterior: se ignora
-        self._malla(self._dia(6))  # anterior más cercana, pero sin faenas: se ignora
+    # ---------------------------------------------------------------- copia
 
-        resp = self.client.post(self.URL, {'fecha': self._dia(10).isoformat()}, format='json')
-        self.assertEqual(resp.status_code, 201, resp.data)
-        self.assertEqual(resp.data['copiada_de'], anterior.fecha)
-        nueva = Malla.objects.get(pk=resp.data['id_malla'])
-        self.assertEqual(self._resumen(nueva), self._resumen(anterior))
-        # Sin asignaciones copiadas y con malla/bloque coherentes con la faena.
-        self.assertFalse(Asignacion.objects.filter(id_turno__id_malla=nueva).exists())
-        for t in nueva.turnos.select_related('id_faena'):
+    def test_copia_faenas_puestos_cupos_y_maquinaria_turno_por_turno(self):
+        origen = self._malla_con_faenas(self._dia(5), 'Terminal 1')
+        resp = self._copiar(origen.fecha)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['copiada_de'], origen.fecha)
+        self.assertEqual((resp.data['faenas'], resp.data['puestos']), (3, 4))
+        self.assertEqual(self._resumen(self.destino), self._resumen(origen))
+        # Cada faena queda en su mismo turno; el 2° turno sigue vacío.
+        por_turno = {
+            b.orden_secuencia: sorted(self.destino.faenas.filter(id_bloque=b).values_list('nombre', flat=True))
+            for b in (self.primero, self.segundo, self.tercero)
+        }
+        self.assertEqual(por_turno, {1: ['Buque María', 'Terminal 1'], 2: [], 3: ['OP. Tracto Terminal 5']})
+        for t in self.destino.turnos.select_related('id_faena'):
             self.assertEqual((t.id_malla_id, t.id_bloque_id), (t.id_faena.id_malla_id, t.id_faena.id_bloque_id))
-        # Las faenas de la anterior siguen intactas.
-        self.assertEqual(anterior.faenas.count(), 3)
+        # La respuesta trae la malla actualizada.
+        self.assertEqual(len(resp.data['malla']['faenas']), 3)
+        self.assertEqual(len(resp.data['malla']['turnos']), 4)
 
-    def test_sin_malla_anterior_usa_la_plantilla(self):
-        self._malla_con_faenas(self._dia(20), 'Solo posterior')
-        malla, origen = iniciar_malla_del_dia(self._dia(10), actor=self.actor)
-        self.assertIsNone(origen)
-        areas = list(Area.objects.order_by('pk'))
-        for bloque in (self.primero, self.segundo, self.tercero):
-            faenas = list(malla.faenas.filter(id_bloque=bloque))
-            self.assertEqual([f.nombre for f in faenas], [a.nombre_area for a in areas])
-            self.assertEqual([f.id_area_id for f in faenas], [a.pk for a in areas])
-            cupos = sum(t.cupos for t in Turno.objects.filter(id_malla=malla, id_bloque=bloque))
-            self.assertEqual(cupos, TOTAL_CUPOS_POR_BLOQUE)
-        self.assertEqual(Turno.objects.filter(id_malla=malla).count(), 3 * len(PLANTILLA_BASE))
+    def test_no_copia_asignaciones_y_el_origen_queda_intacto(self):
+        origen = self._malla_con_faenas(self._dia(5), 'Terminal 1')
+        antes = self._resumen(origen)
+        self.assertEqual(self._copiar(origen.fecha).status_code, 200)
+        self.assertFalse(Asignacion.objects.filter(id_turno__id_malla=self.destino).exists())
+        self.assertEqual(Asignacion.objects.filter(id_turno__id_malla=origen).count(), 1)
+        self.assertEqual(self._resumen(origen), antes)
 
-    def test_respuesta_de_plantilla_sin_copia(self):
-        resp = self.client.post(self.URL, {'fecha': self._dia(10).isoformat()}, format='json')
-        self.assertEqual(resp.status_code, 201)
-        self.assertIsNone(resp.data['copiada_de'])
+    def test_copia_desde_otra_fecha_que_no_es_la_sugerida(self):
+        vieja = self._malla_con_faenas(self._dia(2), 'Terminal viejo')
+        self._malla_con_faenas(self._dia(5), 'Terminal 1')
+        resp = self._copiar(vieja.fecha)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertTrue(self.destino.faenas.filter(nombre='Terminal viejo').exists())
+        self.assertFalse(self.destino.faenas.filter(nombre='Terminal 1').exists())
+
+    def test_copia_desde_una_fecha_posterior(self):
+        futura = self._malla_con_faenas(self._dia(20), 'Terminal futuro')
+        self.assertEqual(self._copiar(futura.fecha).status_code, 200)
+        self.assertTrue(self.destino.faenas.filter(nombre='Terminal futuro').exists())
+
+    # ---------------------------------------------------------------- rechazos
+
+    def test_destino_con_faenas_400_sin_cambios(self):
+        origen = self._malla_con_faenas(self._dia(5), 'Terminal 1')
+        faena_de(self.destino, self.segundo, 'Propia')
+        resp = self._copiar(origen.fecha)
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('sin faenas', str(resp.data))
+        self.assertEqual(list(self.destino.faenas.values_list('nombre', flat=True)), ['Propia'])
+        self.assertFalse(self.destino.turnos.exists())
+
+    def test_fecha_sin_malla_400(self):
+        resp = self._copiar(self._dia(3))
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('fecha_origen', resp.data)
+        self.assertIn('No hay malla', str(resp.data['fecha_origen']))
+        self.assertFalse(self.destino.faenas.exists())
+
+    def test_malla_origen_sin_faenas_400(self):
+        vacia = self._malla(self._dia(4))
+        resp = self._copiar(vacia.fecha)
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('no tiene faenas', str(resp.data['fecha_origen']))
+
+    def test_misma_malla_400(self):
+        resp = self._copiar(self.destino.fecha)
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('misma malla', str(resp.data['fecha_origen']))
+
+    def test_fecha_origen_obligatoria_y_valida(self):
+        for datos in ({}, {'fecha_origen': '2026-13-45'}, {'fecha_origen': 'ayer'}):
+            with self.subTest(datos=datos):
+                resp = self.client.post(self._url(), datos, format='json')
+                self.assertEqual(resp.status_code, 400)
+                self.assertIn('fecha_origen', resp.data)
+
+    def test_malla_destino_inexistente_404(self):
+        resp = self.client.post('/api/mallas/999999/copiar-faenas/', {'fecha_origen': self._dia(5).isoformat()},
+                                format='json')
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(self.client.get('/api/mallas/999999/copiar-faenas/').status_code, 404)
+
+    # ---------------------------------------------------------------- opciones
+
+    def test_opciones_sugiere_la_anterior_mas_cercana_con_faenas(self):
+        vieja = self._malla_con_faenas(self._dia(2), 'Terminal viejo')
+        anterior = self._malla_con_faenas(self._dia(5), 'Terminal 1')
+        futura = self._malla_con_faenas(self._dia(20), 'Terminal futuro')
+        self._malla(self._dia(6))  # más cercana, pero sin faenas: no se ofrece
+        resp = self.client.get(self._url())
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.data['puede_copiar'])
+        self.assertEqual(resp.data['sugerida'], anterior.fecha)
+        self.assertEqual([f['fecha'] for f in resp.data['fechas']], [futura.fecha, anterior.fecha, vieja.fecha])
+        self.assertEqual(resp.data['fechas'][1]['faenas'], 2 + 1)
+        self.assertEqual(resp.data['fechas'][1]['id_malla'], anterior.pk)
+
+    def test_opciones_sin_mallas_con_faenas(self):
+        resp = self.client.get(self._url())
+        self.assertEqual(resp.data, {'puede_copiar': True, 'sugerida': None, 'fechas': []})
+
+    def test_opciones_de_una_malla_con_faenas_no_permite_copiar(self):
+        self._malla_con_faenas(self._dia(5), 'Terminal 1')
+        faena_de(self.destino, self.primero, 'Propia')
+        self.assertFalse(self.client.get(self._url()).data['puede_copiar'])
+
+    # ---------------------------------------------------------------- permisos
+
+    def test_trabajador_y_administrador_reciben_403(self):
+        origen = self._malla_con_faenas(self._dia(5), 'Terminal 1')
+        admin = Usuario.objects.create_user(
+            'admin-copia@test.cl', _rut_valido(), 'Ada', 'Admin', 'clave-segura-123',
+            id_rol=Rol.objects.get(pk=Roles.ADMINISTRADOR),
+        )
+        for usuario in (self._trabajador(), admin):
+            with self.subTest(rol=usuario.id_rol_id):
+                self.client.force_authenticate(usuario)
+                self.assertEqual(self.client.get(self._url()).status_code, 403)
+                self.assertEqual(self._copiar(origen.fecha).status_code, 403)
+        self.assertFalse(self.destino.faenas.exists())
+
+    def test_sin_sesion_401(self):
+        origen = self._malla_con_faenas(self._dia(5), 'Terminal 1')
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(self._url()).status_code, 401)
+        self.assertEqual(self._copiar(origen.fecha).status_code, 401)
+        self.assertFalse(self.destino.faenas.exists())
 
 
 class ServiciosFaenaTests(_BaseMalla, TestCase):
