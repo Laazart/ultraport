@@ -5,10 +5,8 @@ from rest_framework.exceptions import ValidationError
 from auditoria.acciones import Acciones, Entidades
 from auditoria.services import registrar
 from usuarios.models import Usuario
-from .models import Malla, Turno, Asignacion, ESTADOS_ACTIVOS, Area, BloqueTurno, Faena, NotificacionInasistencia
+from .models import Malla, Turno, Asignacion, ESTADOS_ACTIVOS, Faena, NotificacionInasistencia
 from .reglas import validar_asignacion, candidatos_para_turno
-from .plantillas import PLANTILLA_BASE, BLOQUES_PLANTILLA
-from usuarios.models import Puesto, Maquinaria
 
 # Cada servicio público recibe `actor` (obligatorio, keyword) y registra la
 # acción en auditoría dentro de su propia transacción: si la acción falla, no
@@ -43,8 +41,6 @@ def _detalle_asignacion(asignacion):
     }
 
 
-SIN_AREA = 'Sin área'
-ORDEN_SIN_AREA = 99
 CUPOS_MIN, CUPOS_MAX = 1, 999
 
 
@@ -56,48 +52,22 @@ def _validar_fecha_nueva(fecha):
 
 
 @transaction.atomic
-def iniciar_planificacion(fecha, requerimientos, creado_por, plantilla=False):
+def iniciar_malla_del_dia(fecha, *, actor):
     """
-    Crea la malla con los puestos indicados. Cada requerimiento trae su bloque
-    y, opcionalmente, su área general: se crea una faena por (bloque, área) con
-    el nombre del área, como en la plantilla.
+    Crea la malla del día en blanco (RF-15): sin faenas ni puestos. Sus tres
+    turnos son los bloques del catálogo; las faenas se agregan a mano o se
+    copian de otro día con `copiar_faenas_de`.
     """
     _validar_fecha_nueva(fecha)
-    malla = Malla.objects.create(fecha=fecha, creado_por=creado_por)
-
-    faenas = {}
-    turnos = []
-    vistos = set()
-    for req in requerimientos:
-        req = dict(req)
-        area = req.pop('id_area', None)
-        bloque = req['id_bloque']
-        clave = (bloque.pk, area.pk if area else None)
-        if clave not in faenas:
-            faenas[clave] = Faena.objects.create(
-                id_malla=malla, id_bloque=bloque, id_area=area,
-                nombre=area.nombre_area if area else SIN_AREA,
-                orden=area.pk if area else ORDEN_SIN_AREA,
-            )
-        faena = faenas[clave]
-        if (faena.pk, req['id_puesto'].pk) in vistos:
-            raise ValidationError(
-                f'El puesto {req["id_puesto"].nombre_puesto} está repetido en la faena {faena.nombre}.'
-            )
-        vistos.add((faena.pk, req['id_puesto'].pk))
-        # bulk_create no pasa por Turno.save(): malla y bloque van explícitos.
-        turnos.append(Turno(id_malla=malla, id_faena=faena, **req))
-    Turno.objects.bulk_create(turnos)
-
-    detalle = {'fecha': fecha, 'turnos': len(turnos), 'plantilla': plantilla}
-    if plantilla:
-        detalle['origen'] = 'plantilla'
-    registrar(creado_por, Acciones.MALLA_INICIAR, Entidades.MALLA, malla.pk, detalle)
+    malla = Malla.objects.create(fecha=fecha, creado_por=actor)
+    registrar(actor, Acciones.MALLA_INICIAR, Entidades.MALLA, malla.pk, {
+        'fecha': fecha, 'origen': 'en_blanco',
+    })
     return malla
 
 
 def malla_origen_para(fecha):
-    """Malla más reciente anterior a `fecha` que tenga faenas (la que se copia)."""
+    """Malla más reciente anterior a `fecha` que tenga faenas (la que se sugiere copiar)."""
     return (
         Malla.objects
         .filter(fecha__lt=fecha, faenas__isnull=False)
@@ -107,26 +77,53 @@ def malla_origen_para(fecha):
     )
 
 
-@transaction.atomic
-def iniciar_malla_del_dia(fecha, *, actor):
-    """
-    Crea la malla del día copiando las faenas, puestos y cupos (bloque por
-    bloque, sin asignaciones) de la malla anterior más reciente. Si no hay,
-    usa la plantilla: una faena por área en cada bloque.
-    Devuelve (malla, malla_origen | None).
-    """
-    origen = malla_origen_para(fecha)
-    if origen is None:
-        return iniciar_planificacion(fecha, requerimientos_desde_plantilla(), actor, plantilla=True), None
+def mallas_para_copiar(malla):
+    """Mallas con faenas que pueden copiarse en `malla` (todas menos ella), más recientes primero."""
+    return (
+        Malla.objects
+        .filter(faenas__isnull=False)
+        .exclude(pk=malla.pk)
+        .annotate(total_faenas=models.Count('faenas', distinct=True))
+        .order_by('-fecha')
+    )
 
-    _validar_fecha_nueva(fecha)
-    malla = Malla.objects.create(fecha=fecha, creado_por=actor)
+
+@transaction.atomic
+def copiar_faenas_de(malla, fecha_origen, *, actor):
+    """
+    Copia en `malla` (que debe estar sin faenas) las faenas de la malla de
+    `fecha_origen` con sus puestos, cupos, maquinaria y licencia, cada una en
+    su mismo turno (bloque). No copia asignaciones. Devuelve (origen, faenas, puestos).
+    """
+    # Se bloquea la malla destino: dos copias simultáneas no pueden duplicar faenas.
+    malla = Malla.objects.select_for_update().get(pk=malla.pk)
+    existentes = malla.faenas.count()
+    if existentes:
+        raise ValidationError(
+            f'Solo se puede copiar en una malla sin faenas; esta ya tiene {existentes}.'
+        )
+    origen = Malla.objects.filter(fecha=fecha_origen).first()
+    if origen is None:
+        raise ValidationError({'fecha_origen': [f'No hay malla para el {fecha_origen:%d-%m-%Y}.']})
+    if origen.pk == malla.pk:
+        raise ValidationError({'fecha_origen': ['Elige otro día: es la misma malla.']})
+
+    faenas_origen = list(
+        origen.faenas.select_related('id_bloque').prefetch_related('turnos')
+        .order_by('id_bloque__orden_secuencia', 'orden', 'id_faena')
+    )
+    if not faenas_origen:
+        raise ValidationError(
+            {'fecha_origen': [f'La malla del {fecha_origen:%d-%m-%Y} no tiene faenas para copiar.']}
+        )
+
     turnos = []
-    for faena in origen.faenas.prefetch_related('turnos'):
+    for faena in faenas_origen:
         nueva = Faena.objects.create(
             id_malla=malla, id_bloque_id=faena.id_bloque_id, nombre=faena.nombre,
             id_area_id=faena.id_area_id, orden=faena.orden,
         )
+        # bulk_create no pasa por Turno.save(): malla y bloque van explícitos.
         turnos.extend(
             Turno(
                 id_malla=malla, id_faena=nueva, id_bloque_id=faena.id_bloque_id,
@@ -137,11 +134,11 @@ def iniciar_malla_del_dia(fecha, *, actor):
         )
     Turno.objects.bulk_create(turnos)
 
-    registrar(actor, Acciones.MALLA_INICIAR, Entidades.MALLA, malla.pk, {
-        'fecha': fecha, 'turnos': len(turnos), 'plantilla': False,
-        'origen': 'copia', 'malla_origen': origen.pk, 'fecha_origen': origen.fecha,
+    registrar(actor, Acciones.MALLA_COPIAR_FAENAS, Entidades.MALLA, malla.pk, {
+        'fecha': malla.fecha, 'malla_origen': origen.pk, 'fecha_origen': origen.fecha,
+        'faenas': len(faenas_origen), 'puestos': len(turnos),
     })
-    return malla, origen
+    return origen, len(faenas_origen), len(turnos)
 
 
 # --- Faenas y sus puestos (también en mallas publicadas) ---
@@ -553,21 +550,3 @@ def cambiar_estado_inasistencia(notificacion, estado, *, actor):
         'trabajador': notificacion.id_usuario_id, 'de': anterior, 'a': estado,
     })
     return notificacion
-
-
-def requerimientos_desde_plantilla(plantilla=PLANTILLA_BASE, bloques=BLOQUES_PLANTILLA):
-    requerimientos = []
-    areas = {a.nombre_area: a for a in Area.objects.all()}
-    puestos = {p.nombre_puesto: p for p in Puesto.objects.all()}
-    maquinas = {m.nombre_maquinaria: m for m in Maquinaria.objects.all()}
-    for id_bloque in bloques:
-        bloque = BloqueTurno.objects.get(pk=id_bloque)
-        for area, puesto, cupos, maquina in plantilla:
-            requerimientos.append({
-                'id_bloque': bloque,
-                'id_area': areas[area],
-                'id_puesto': puestos[puesto],
-                'id_maquinaria_req': maquinas[maquina] if maquina else None,
-                'cupos': cupos,
-            })
-    return requerimientos
