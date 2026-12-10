@@ -398,46 +398,34 @@
   max-width: 1320px;
 }
 
-.hor-semana-rango {
-  font-size: 14px;
-  font-weight: 600;
-  color: #E9EEF5;
-  min-width: 150px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
+/* ---------------------------------------------------------- Días del trabajador */
 
-.hor-semana-titulo {
-  font-size: 15px;
-  font-weight: 600;
-  color: #F4F7FB;
-  margin: 0;
-}
-
-/* ---------------------------------------------------------- Mi semana (trabajador) */
-
-.hor-semana-grid {
+/* Semana: 7 recuadros (como la antigua "Mi semana"); rango: los que quepan. */
+.hor-semana-dias {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 10px;
 }
 
 @media (max-width: 1100px) {
-  .hor-semana-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  .hor-semana-dias { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 560px) {
-  .hor-semana-grid {
-    grid-template-columns: 1fr;
-  }
+  .hor-semana-dias { grid-template-columns: 1fr; }
+}
+
+.hor-agenda {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
 }
 
 .hor-dia-card {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
   background: #101C2C;
   border: 1px solid #1E3349;
   border-radius: 10px;
@@ -445,12 +433,23 @@
   min-height: 150px;
 }
 
-.hor-dia-card.turno {
-  border-color: rgba(242, 166, 61, 0.45);
+.hor-dia-card.hoy { box-shadow: inset 0 3px 0 #F2A63D; }
+
+/* Con turno: borde del color del (primer) turno; el ticket va destacado. */
+.hor-dia-card.turno { border-color: var(--turno-borde); }
+
+/* Descanso: apagado. */
+.hor-dia-card.descanso {
+  background: #0C1622;
+  border-style: dashed;
 }
 
-.hor-dia-card.hoy {
-  box-shadow: inset 0 3px 0 #F2A63D;
+/* No publicado: aviso ámbar a trazos. */
+.hor-dia-card.no_publicada { border: 1px dashed rgba(242, 196, 109, 0.5); }
+
+/* Sin horario: rayado tenue, neutro. */
+.hor-dia-card.sin_malla {
+  background: repeating-linear-gradient(135deg, #101C2C 0 8px, #0D1826 8px 16px);
 }
 
 .hor-dia-cabecera {
@@ -469,41 +468,16 @@
 
 .hor-dia-fecha {
   font-size: 12px;
-  color: #7E90A8;
-  font-variant-numeric: tabular-nums;
-}
-
-.hor-dia-turno {
-  background: rgba(242, 166, 61, 0.08);
-  border: 1px solid rgba(242, 166, 61, 0.3);
-  border-radius: 8px;
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12.5px;
-  color: #C7D1DE;
-}
-
-.hor-dia-turno-bloque {
-  font-weight: 700;
-  color: #F2A63D;
-}
-
-.hor-dia-turno-horario,
-.hor-dia-turno-detalle {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.hor-dia-turno-horario {
-  color: #E9EEF5;
-  font-variant-numeric: tabular-nums;
-}
-
-.hor-dia-turno-detalle {
   color: #A9B6C6;
+  font-variant-numeric: tabular-nums;
+}
+
+.hor-dia-contenido {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
 }
 
 .hor-dia-estado {
@@ -515,24 +489,33 @@
   gap: 6px;
   text-align: center;
   font-size: 12.5px;
-  color: #7E90A8;
 }
 
-.hor-dia-estado i {
-  font-size: 1.4rem;
-}
-
-.hor-dia-estado.descanso {
-  color: #6FD39B;
-}
+.hor-dia-estado i { font-size: 1.5rem; }
+.hor-dia-estado.descanso { color: #8CCBA6; }
+.hor-dia-estado.no_publicada { color: #F2C46D; }
+.hor-dia-estado.sin_malla { color: #A9B6C6; }
 
 .hor-dia-nota {
   font-size: 11.5px;
-  color: #A9B6C6;
-  background: rgba(126, 144, 168, 0.1);
+  color: #C7D1DE;
+  background: rgba(126, 144, 168, 0.12);
   border-radius: 6px;
   padding: 5px 8px;
 }
+
+/* Mes (calendario): estado en una línea y nota breve. */
+.hor-dia-contenido.compacto { gap: 3px; }
+
+.hor-dia-contenido.compacto .hor-dia-estado {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.hor-dia-contenido.compacto .hor-dia-estado i { font-size: 0.85rem; }
+.hor-dia-contenido.compacto .hor-dia-nota { padding: 2px 5px; font-size: 10.5px; }
 
 /* ---------------------------------------------------------- Matriz (encargado / administrador) */
 
@@ -570,10 +553,6 @@
 .hor-matriz thead th.dia {
   color: #E9EEF5;
   font-size: 12px;
-}
-
-.hor-matriz .inicio-dia {
-  border-left: 2px solid #1E3349;
 }
 
 .hor-matriz .hoy {
@@ -615,11 +594,6 @@
   min-width: 30px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.hor-matriz .celda.asignado {
-  background-color: rgba(242, 166, 61, 0.18);
-  color: #F2A63D;
 }
 
 .hor-matriz .celda.oculta {
@@ -688,4 +662,201 @@
 .hor-matriz-marca.muted {
   background: rgba(126, 144, 168, 0.15);
   color: #7E90A8;
+}
+
+/* ---------------------------------------------------------- Tickets de turno (RF-14) */
+
+/* Contraste medido sobre #101C2C: número oscuro en el círculo >= 6.8:1,
+   faena >= 11:1 y área/detalle (#A9B6C6) >= 6.3:1 sobre el fondo teñido. */
+.hor-t1 { --turno: #56C1E8; --turno-fondo: rgba(86, 193, 232, 0.14); --turno-borde: rgba(86, 193, 232, 0.5); }
+.hor-t2 { --turno: #F2A63D; --turno-fondo: rgba(242, 166, 61, 0.14); --turno-borde: rgba(242, 166, 61, 0.5); }
+.hor-t3 { --turno: #A78BFA; --turno-fondo: rgba(167, 139, 250, 0.14); --turno-borde: rgba(167, 139, 250, 0.5); }
+.hor-t-otro { --turno: #A9B6C6; --turno-fondo: rgba(169, 182, 198, 0.12); --turno-borde: rgba(169, 182, 198, 0.4); }
+
+.hor-ticket {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px 8px 8px;
+  border-radius: 8px;
+  border-left: 4px solid var(--turno);
+  background: var(--turno-fondo);
+  color: #E9EEF5;
+  text-align: left;
+  white-space: normal;
+}
+
+.hor-ticket + .hor-ticket { margin-top: 6px; }
+
+.hor-ticket-numero {
+  flex: 0 0 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--turno);
+  color: #0A1420;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.hor-ticket-cuerpo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.hor-ticket-faena {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.hor-ticket-area { font-size: 11.5px; color: #A9B6C6; }
+
+.hor-ticket-extra {
+  font-size: 11px;
+  color: #A9B6C6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Compacta: círculo + faena con "…" (el resto en el tooltip). */
+.hor-ticket.compacto {
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px 3px 4px;
+  border-left-width: 3px;
+  border-radius: 6px;
+}
+
+.hor-ticket.compacto + .hor-ticket { margin-top: 3px; }
+
+.hor-ticket.compacto .hor-ticket-numero {
+  flex-basis: 18px;
+  height: 18px;
+  font-size: 9.5px;
+}
+
+.hor-ticket.compacto .hor-ticket-faena {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-muestra.hor-t1,
+.cal-muestra.hor-t2,
+.cal-muestra.hor-t3,
+.cal-muestra.hor-t-otro {
+  background: var(--turno);
+  border-color: var(--turno);
+}
+
+/* Rango personalizado */
+
+.hor-rango {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.hor-rango label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: #A9B6C6;
+}
+
+.hor-rango-error { color: #F2867D; font-size: 13px; }
+
+/* Filtros de la matriz */
+
+.hor-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.hor-filtro-turnos { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.hor-chip.activo {
+  border-color: #F2A63D;
+  color: #F2A63D;
+  background: rgba(242, 166, 61, 0.1);
+}
+
+.hor-chip-turno { border-left: 3px solid var(--turno); }
+
+.hor-chip-turno.activo {
+  border-color: var(--turno);
+  color: var(--turno);
+  background: var(--turno-fondo);
+}
+
+.hor-buscar.form-control { width: 240px; max-width: 100%; }
+.hor-filtro-cuenta { margin-left: auto; font-size: 12.5px; }
+
+/* Matriz con tickets: una columna por día. El ancho se fija en el ticket
+   (la celda de una tabla crece con su contenido). */
+
+.hor-matriz-tickets .celda {
+  vertical-align: top;
+  text-align: left;
+  font-weight: 400;
+  padding: 4px 5px;
+}
+
+/* Todas las columnas de días miden lo mismo, tengan o no tickets: el ancho va
+   en el encabezado y en cada celda (border-box de Bootstrap: incluye el padding),
+   y el ticket lo llena sin poder ensancharla. */
+.hor-matriz-tickets.completa th.dia,
+.hor-matriz-tickets.completa td.celda {
+  width: 160px;
+  min-width: 160px;
+  max-width: 160px;
+}
+
+.hor-matriz-tickets.compacta th.dia,
+.hor-matriz-tickets.compacta td.celda {
+  width: 106px;
+  min-width: 106px;
+  max-width: 106px;
+}
+
+.hor-matriz-tickets .celda .hor-ticket { width: 100%; }
+
+/* En la matriz, la faena ocupa a lo más dos líneas (completa en el tooltip). */
+.hor-matriz-tickets .hor-ticket:not(.compacto) .hor-ticket-faena {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.hor-totales { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.hor-total {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--turno);
+  background: var(--turno-fondo);
+  white-space: nowrap;
 }

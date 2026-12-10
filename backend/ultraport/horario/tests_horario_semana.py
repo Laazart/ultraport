@@ -50,7 +50,14 @@ def _fila(data, funcion, usuario):
     return filas[0] if filas else None
 
 
-class HorarioSemanaTests(APITestCase):
+def _ordenes(fila):
+    """Orden de bloque de cada ticket, por día ([[1, 3], [], ...])."""
+    return [[t['orden'] for t in dia] for dia in fila['turnos']]
+
+
+class HorarioBase:
+    """setUp y helpers compartidos con tests_horario_rango (sin tests propios)."""
+
     def setUp(self):
         self.assertEqual(LUNES.weekday(), 0)
         self.bloque1 = self._bloque(1, 'primer_turno', time(6), time(11))
@@ -97,6 +104,8 @@ class HorarioSemanaTests(APITestCase):
         self.client.force_authenticate(usuario)
         return self.client.get(URL, {'desde': desde.isoformat()})
 
+
+class HorarioSemanaTests(HorarioBase, APITestCase):
     # ------------------------------------------------------------ 1. rango y acceso
 
     def test_desde_se_normaliza_al_lunes(self):
@@ -135,10 +144,10 @@ class HorarioSemanaTests(APITestCase):
 
         self.assertIsNone(data['matriz'])
         self.assertEqual(
-            [d['estado'] for d in data['mi_semana']],
+            [d['estado'] for d in data['mis_dias']],
             ['turno', 'descanso', 'turno', 'descanso', 'descanso', 'descanso', 'sin_malla'],
         )
-        lunes = data['mi_semana'][0]['turnos']
+        lunes = data['mis_dias'][0]['turnos']
         self.assertEqual(len(lunes), 1)
         self.assertEqual(lunes[0]['orden'], 1)
         self.assertEqual((lunes[0]['hora_inicio'], lunes[0]['hora_termino']), ('06:00', '11:00'))
@@ -147,10 +156,10 @@ class HorarioSemanaTests(APITestCase):
             (lunes[0]['faena'], lunes[0]['area'], lunes[0]['funcion'], lunes[0]['maquina']),
             ('Naves y Embarcaciones', 'Naves y Embarcaciones', 'Capataz', None),
         )
-        miercoles = data['mi_semana'][2]['turnos'][0]
+        miercoles = data['mis_dias'][2]['turnos'][0]
         self.assertEqual((miercoles['orden'], miercoles['hora_inicio'], miercoles['hora_termino']), (2, '14:00', '22:00'))
         self.assertEqual((miercoles['funcion'], miercoles['maquina']), ('Operador de Payloader', 'Payloader'))
-        self.assertTrue(all(d['sale_de_nocturno'] is None for d in data['mi_semana']))
+        self.assertTrue(all(d['sale_de_nocturno'] is None for d in data['mis_dias']))
 
     # ------------------------------------------------------------ 3. nocturno
 
@@ -159,7 +168,7 @@ class HorarioSemanaTests(APITestCase):
         self._malla(_dia(7))  # lunes siguiente publicado, sin turno
         self._asignar(self._turno(domingo, self.bloque3), self.trabajador)
 
-        semana = self._get(self.trabajador).data['mi_semana']
+        semana = self._get(self.trabajador).data['mis_dias']
         noche = semana[6]['turnos'][0]
         self.assertEqual(semana[6]['estado'], 'turno')
         self.assertEqual(noche['orden'], 3)
@@ -167,7 +176,7 @@ class HorarioSemanaTests(APITestCase):
         self.assertEqual((noche['hora_inicio'], noche['hora_termino']), ('23:00', '07:00'))
         self.assertEqual(noche['fecha_termino'], _dia(7).isoformat())
 
-        siguiente = self._get(self.trabajador, desde=_dia(7)).data['mi_semana']
+        siguiente = self._get(self.trabajador, desde=_dia(7)).data['mis_dias']
         self.assertEqual(siguiente[0]['estado'], 'descanso')
         self.assertEqual(siguiente[0]['turnos'], [])
         self.assertEqual(siguiente[0]['sale_de_nocturno'], '07:00')
@@ -182,19 +191,19 @@ class HorarioSemanaTests(APITestCase):
         self._asignar(self._turno(martes, self.bloque1), self.trabajador, Asignacion.Estados.BORRADOR)
 
         data = self._get(self.trabajador).data
-        self.assertEqual([d['estado'] for d in data['mi_semana']][:2], ['turno', 'no_publicada'])
-        self.assertEqual(data['mi_semana'][1]['turnos'], [])
+        self.assertEqual([d['estado'] for d in data['mis_dias']][:2], ['turno', 'no_publicada'])
+        self.assertEqual(data['mis_dias'][1]['turnos'], [])
 
         data = self._get(self.admin).data
         self.assertEqual(data['dias'][1]['malla']['estado'], 'borrador')
         self.assertFalse(data['dias'][1]['visible'])
-        self.assertEqual(_fila(data, 'Capataz', self.trabajador)['turnos'][:2], [[1], []])
+        self.assertEqual(_ordenes(_fila(data, 'Capataz', self.trabajador))[:2], [[1], []])
 
         data = self._get(self.encargado).data
         self.assertTrue(data['puede_editar'])
         self.assertTrue(data['dias'][1]['visible'])
         self.assertFalse(data['dias'][1]['publicada'])
-        self.assertEqual(_fila(data, 'Capataz', self.trabajador)['turnos'][:2], [[1], [1]])
+        self.assertEqual(_ordenes(_fila(data, 'Capataz', self.trabajador))[:2], [[1], [1]])
 
     # ------------------------------------------------------------ 5. privacidad
 
@@ -211,7 +220,7 @@ class HorarioSemanaTests(APITestCase):
         self.assertNotIn('Otro', cuerpo)
         self.assertNotIn('codigo', cuerpo)
         self.assertNotIn(self.otro.correo, cuerpo)
-        self.assertEqual(len(resp.data['mi_semana'][0]['turnos']), 1)
+        self.assertEqual(len(resp.data['mis_dias'][0]['turnos']), 1)
 
     def test_ningun_rol_recibe_campos_privados(self):
         malla = self._malla(_dia(0))
@@ -240,7 +249,7 @@ class HorarioSemanaTests(APITestCase):
 
         data = self._get(self.encargado).data
 
-        self.assertIsNone(data['mi_semana'])
+        self.assertIsNone(data['mis_dias'])
         self.assertEqual(
             [g['funcion'] for g in data['matriz']],
             ['Capataz', 'Operador de Payloader', SIN_TURNOS],
@@ -251,9 +260,9 @@ class HorarioSemanaTests(APITestCase):
             [f['codigo'] for f in capataz['trabajadores']],
             sorted([str(self.trabajador.pk), str(self.otro.pk)], key=int),
         )
-        self.assertEqual(_fila(data, 'Capataz', self.trabajador)['turnos'], [[1, 3]] + [[]] * 6)
-        self.assertEqual(_fila(data, 'Capataz', self.otro)['turnos'], [[1]] + [[]] * 6)
-        self.assertEqual(_fila(data, 'Operador de Payloader', self.trabajador)['turnos'], [[], [2]] + [[]] * 5)
+        self.assertEqual(_ordenes(_fila(data, 'Capataz', self.trabajador)), [[1, 3]] + [[]] * 6)
+        self.assertEqual(_ordenes(_fila(data, 'Capataz', self.otro)), [[1]] + [[]] * 6)
+        self.assertEqual(_ordenes(_fila(data, 'Operador de Payloader', self.trabajador)), [[], [2]] + [[]] * 5)
         con_turnos = {
             f['codigo'] for g in data['matriz'] if not g['sin_turnos'] for f in g['trabajadores']
         }

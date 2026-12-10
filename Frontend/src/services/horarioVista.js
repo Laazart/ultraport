@@ -23,6 +23,15 @@ const horarioVistaService = {
     });
     return response.data;
   },
+
+  // Días de `desde` a `hasta` (ambos inclusive, máx. 62): semana, mes o rango.
+  obtenerRango: async (desde, hasta) => {
+    const response = await http.get(`${API_URL}rango/`, {
+      headers: authHeaders(),
+      params: { desde, hasta },
+    });
+    return response.data;
+  },
 };
 
 export default horarioVistaService;
