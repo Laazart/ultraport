@@ -120,11 +120,21 @@ class MiDiaSerializer(serializers.Serializer):
     sale_de_nocturno = serializers.TimeField(format=FORMATO_HORA, allow_null=True)
 
 
+class TicketMatrizSerializer(serializers.Serializer):
+    """Un turno en la celda de un día: bloque (sus horas van en `bloques`) y faena."""
+    id_bloque = serializers.IntegerField()
+    orden = serializers.IntegerField()
+    faena = serializers.CharField()
+    area = serializers.CharField(allow_null=True)
+    maquina = serializers.CharField(allow_null=True)
+
+
 class FilaMatrizSerializer(serializers.Serializer):
     """Solo código y nombre: sin RUT, correo ni teléfono."""
     codigo = serializers.CharField()
     nombre = serializers.CharField()
-    turnos = serializers.ListField(child=serializers.ListField(child=serializers.IntegerField()))
+    # Una lista de tickets por día del período.
+    turnos = serializers.ListField(child=TicketMatrizSerializer(many=True))
 
 
 class FuncionMatrizSerializer(serializers.Serializer):
@@ -133,12 +143,13 @@ class FuncionMatrizSerializer(serializers.Serializer):
     trabajadores = FilaMatrizSerializer(many=True)
 
 
-class HorarioSemanaSerializer(serializers.Serializer):
+class HorarioRangoSerializer(serializers.Serializer):
+    """Semana, mes o rango: `mis_dias` para el trabajador, `matriz` para encargado y admin."""
     desde = serializers.DateField()
     hasta = serializers.DateField()
     generado_en = serializers.DateTimeField(format=FORMATO_HORA)
     puede_editar = serializers.BooleanField()
     bloques = BloqueSemanaSerializer(many=True)
     dias = DiaSemanaSerializer(many=True)
-    mi_semana = MiDiaSerializer(many=True, allow_null=True)
+    mis_dias = MiDiaSerializer(many=True, allow_null=True)
     matriz = FuncionMatrizSerializer(many=True, allow_null=True)

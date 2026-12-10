@@ -5,7 +5,7 @@ import TextoRol from '../../components/TextoRol';
 import horarioVistaService from '../../services/horarioVista';
 import horarioService from '../../services/horario';
 import { mensajeError } from '../../services/api';
-import VistaSemana from './VistaSemana';
+import VistaPeriodo from './VistaPeriodo';
 import { diaSemana, formatearFecha, hoyISO, rangoHorario, sumarDias } from '../../utils/fechas';
 import '../home/home.css';
 import './visualizacionHorario.css';
@@ -17,7 +17,22 @@ const ROL_TRABAJADOR = 3;
 const MODOS = [
   { valor: 'dia', etiqueta: 'Día', icono: 'bi-calendar-day' },
   { valor: 'semana', etiqueta: 'Semana', icono: 'bi-calendar-week' },
+  { valor: 'mes', etiqueta: 'Mes', icono: 'bi-calendar-month' },
+  { valor: 'rango', etiqueta: 'Rango', icono: 'bi-calendar-range' },
 ];
+
+const TITULOS = {
+  dia: 'Horario del día',
+  semana: 'Horario semanal',
+  mes: 'Horario mensual',
+  rango: 'Horario por rango de fechas',
+};
+
+const subtitulo = (modo, esTrabajador) => {
+  if (modo === 'dia') return 'Asignaciones por turno, área y función operativa';
+  if (esTrabajador) return 'Tus turnos con su horario y faena, y tus días de descanso';
+  return 'Turnos del equipo por función, con filtros por turno y trabajador';
+};
 
 const bloqueInicial = (data) => {
   if (data.mis_turnos?.length) return data.mis_turnos[0].id_bloque;
@@ -287,6 +302,8 @@ const VisualizacionHorario = () => {
     navigate('/login');
   };
 
+  const esTrabajador = Number(usuario?.id_rol) === ROL_TRABAJADOR;
+
   return (
     <div className="up-shell">
       <div className="up-topbar">
@@ -317,14 +334,8 @@ const VisualizacionHorario = () => {
       </div>
 
       <div className="up-hero">
-        <h1>{modo === 'semana' ? 'Horario semanal' : 'Horario del día'}</h1>
-        <p>
-          {modo === 'dia'
-            ? 'Asignaciones por turno, área y función operativa'
-            : Number(usuario?.id_rol) === ROL_TRABAJADOR
-              ? 'Tus turnos de lunes a domingo: entrada, salida y descansos'
-              : 'Asignaciones de la semana por función y turno'}
-        </p>
+        <h1>{TITULOS[modo]}</h1>
+        <p>{subtitulo(modo, esTrabajador)}</p>
       </div>
 
       <div className="hor-modo-barra">
@@ -344,7 +355,7 @@ const VisualizacionHorario = () => {
         </div>
       </div>
 
-      {usuario && (modo === 'semana' ? <VistaSemana /> : <VistaDia />)}
+      {usuario && (modo === 'dia' ? <VistaDia /> : <VistaPeriodo modo={modo} esTrabajador={esTrabajador} />)}
     </div>
   );
 };

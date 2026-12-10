@@ -6,10 +6,10 @@ from usuarios.models import Usuario
 from usuarios.permissions import PERMISOS_POR_ROL, Permisos, Roles
 from .models import ESTADOS_ACTIVOS, Asignacion, BloqueTurno, Malla
 
-SIN_TURNOS = 'Sin turnos esta semana'
+SIN_TURNOS = 'Sin turnos en el período'
 DIAS_SEMANA = 7
 
-# Estado de cada día en "Mi semana".
+# Estado de cada día del trabajador.
 DIA_SIN_MALLA = 'sin_malla'
 DIA_NO_PUBLICADA = 'no_publicada'
 DIA_TURNO = 'turno'
@@ -160,14 +160,30 @@ def horario_del_dia(fecha, usuario):
     }
 
 
-# ------------------------------------------------------------------ semana
+# ------------------------------------------------------------------ semana, mes y rango
 
 def lunes_de(fecha):
     return fecha - timedelta(days=fecha.weekday())
 
 
-def _mi_semana(fechas, mallas, asignaciones):
-    """Siete días del trabajador: sus turnos, descansos y salida de nocturno."""
+def _ticket(turno):
+    """Turno de la matriz: bloque y faena (la función ya es la fila). Las horas
+    salen de `bloques` por id_bloque; nada personal."""
+    return {
+        'id_bloque': turno.id_bloque_id,
+        'orden': turno.id_bloque.orden_secuencia,
+        'faena': turno.id_faena.nombre,
+        'area': _area_de(turno),
+        'maquina': _maquina_de(turno),
+    }
+
+
+def _orden_ticket(ticket):
+    return (ticket['orden'], ticket['faena'].lower())
+
+
+def _mis_dias(fechas, mallas, asignaciones):
+    """Días del trabajador: sus turnos, descansos y salida de nocturno."""
     turnos_por_fecha = {}
     for asignacion in asignaciones:
         turno = asignacion.id_turno
@@ -201,26 +217,27 @@ def _mi_semana(fechas, mallas, asignaciones):
     return dias
 
 
-def _matriz(lunes, asignaciones, sin_turnos):
-    """Filas (función, trabajador) con los turnos de cada día; al final, quienes no tienen turnos."""
+def _matriz(fechas, asignaciones, sin_turnos):
+    """Filas (función, trabajador) con los tickets de cada día; al final, quienes no tienen turnos."""
+    inicio, total = fechas[0], len(fechas)
     filas = {}
     for asignacion in asignaciones:
         turno = asignacion.id_turno
-        indice = (turno.id_malla.fecha - lunes).days
-        if not 0 <= indice < DIAS_SEMANA:
+        indice = (turno.id_malla.fecha - inicio).days
+        if not 0 <= indice < total:
             continue
         trabajador = asignacion.id_usuario
         funcion = turno.id_puesto.nombre_puesto
         fila = filas.setdefault((funcion, trabajador.pk), {
             'codigo': str(trabajador.pk),
             'nombre': _nombre(trabajador),
-            'turnos': [set() for _ in range(DIAS_SEMANA)],
+            'turnos': [[] for _ in range(total)],
         })
-        fila['turnos'][indice].add(turno.id_bloque.orden_secuencia)
+        fila['turnos'][indice].append(_ticket(turno))
 
     por_funcion = {}
     for (funcion, _), fila in filas.items():
-        fila['turnos'] = [sorted(dia) for dia in fila['turnos']]
+        fila['turnos'] = [sorted(dia, key=_orden_ticket) for dia in fila['turnos']]
         por_funcion.setdefault(funcion, []).append(fila)
 
     grupos = [
@@ -236,7 +253,7 @@ def _matriz(lunes, asignaciones, sin_turnos):
             'funcion': SIN_TURNOS,
             'sin_turnos': True,
             'trabajadores': [
-                {'codigo': str(u.pk), 'nombre': _nombre(u), 'turnos': [[] for _ in range(DIAS_SEMANA)]}
+                {'codigo': str(u.pk), 'nombre': _nombre(u), 'turnos': [[] for _ in range(total)]}
                 for u in sin_turnos
             ],
         })
@@ -244,7 +261,7 @@ def _matriz(lunes, asignaciones, sin_turnos):
 
 
 def _trabajadores_sin_turnos(con_turnos):
-    """Trabajadores activos sin asignaciones visibles en la semana (una consulta)."""
+    """Trabajadores activos sin asignaciones visibles en el período (una consulta)."""
     return list(
         Usuario.objects
         .filter(id_rol_id=Roles.TRABAJADOR, is_active=True, estado='activo')
@@ -254,24 +271,24 @@ def _trabajadores_sin_turnos(con_turnos):
     )
 
 
-def horario_semana(desde, usuario):
-    """Semana (lunes a domingo) que contiene `desde`.
+def horario_rango(desde, hasta, usuario):
+    """Días de `desde` a `hasta` (inclusive; el límite lo valida la vista).
 
-    Trabajador: solo sus propios turnos (`mi_semana`); los datos ajenos ni se
+    Trabajador: solo sus propios turnos (`mis_dias`); los datos ajenos ni se
     consultan. Encargado y administrador: matriz por función (`matriz`).
-    Consultas constantes: 3 para el trabajador y 4 para encargado y administrador.
+    Consultas constantes sin importar el largo del rango: 3 para el trabajador
+    y 4 para encargado y administrador.
     """
-    lunes = lunes_de(desde)
-    fechas = [lunes + timedelta(days=i) for i in range(DIAS_SEMANA)]
-    domingo_previo = lunes - timedelta(days=1)
+    fechas = [desde + timedelta(days=i) for i in range((hasta - desde).days + 1)]
+    dia_previo = desde - timedelta(days=1)
     puede_editar = _puede_planificar(usuario)
     es_trabajador = usuario.id_rol_id == Roles.TRABAJADOR
 
-    mallas = {m.fecha: m for m in Malla.objects.filter(fecha__range=(domingo_previo, fechas[-1]))}
+    mallas = {m.fecha: m for m in Malla.objects.filter(fecha__range=(dia_previo, hasta))}
     bloques = list(BloqueTurno.objects.all())
 
-    # El domingo previo solo interesa al trabajador (turno nocturno que termina el lunes).
-    fechas_consulta = ([domingo_previo] if es_trabajador else []) + fechas
+    # El día previo solo interesa al trabajador (turno nocturno que termina el primer día).
+    fechas_consulta = ([dia_previo] if es_trabajador else []) + fechas
     ids_visibles = [
         mallas[f].pk for f in fechas_consulta if _visible(mallas.get(f), puede_editar)
     ]
@@ -285,14 +302,14 @@ def horario_semana(desde, usuario):
     asignaciones = list(asignaciones) if ids_visibles else []
 
     if es_trabajador:
-        mi_semana, matriz = _mi_semana(fechas, mallas, asignaciones), None
+        mis_dias, matriz = _mis_dias(fechas, mallas, asignaciones), None
     else:
         con_turnos = {a.id_usuario_id for a in asignaciones}
-        mi_semana, matriz = None, _matriz(lunes, asignaciones, _trabajadores_sin_turnos(con_turnos))
+        mis_dias, matriz = None, _matriz(fechas, asignaciones, _trabajadores_sin_turnos(con_turnos))
 
     return {
-        'desde': lunes,
-        'hasta': fechas[-1],
+        'desde': desde,
+        'hasta': hasta,
         'generado_en': timezone.localtime(),
         'puede_editar': puede_editar,
         'bloques': [{**_datos_bloque(b), 'nombre': b.nombre_bloque} for b in bloques],
@@ -305,6 +322,12 @@ def horario_semana(desde, usuario):
             }
             for f in fechas
         ],
-        'mi_semana': mi_semana,
+        'mis_dias': mis_dias,
         'matriz': matriz,
     }
+
+
+def horario_semana(desde, usuario):
+    """Atajo de `horario_rango`: la semana (lunes a domingo) que contiene `desde`."""
+    lunes = lunes_de(desde)
+    return horario_rango(lunes, lunes + timedelta(days=DIAS_SEMANA - 1), usuario)
