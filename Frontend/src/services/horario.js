@@ -22,9 +22,19 @@ const horarioService = {
     return response.data;
   },
 
-  // Malla de una fecha concreta, o null si no existe.
+  // Calendario de gestión: [{ id_malla, fecha, estado }] de desde a hasta
+  // (ambos obligatorios, máx. 62 días), sin turnos.
+  calendarioMallas: async ({ desde, hasta }) => {
+    const response = await http.get(`${API_URL}mallas/calendario/`, {
+      ...getAuthHeaders(),
+      params: { desde, hasta },
+    });
+    return response.data;
+  },
+
+  // { id_malla, fecha, estado } de una fecha concreta, o null si no existe.
   buscarMallaPorFecha: async (fecha) => {
-    const lista = await horarioService.listarMallas({ desde: fecha, hasta: fecha });
+    const lista = await horarioService.calendarioMallas({ desde: fecha, hasta: fecha });
     return lista[0] ?? null;
   },
 

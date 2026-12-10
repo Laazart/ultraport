@@ -543,6 +543,83 @@ class ListarMallasFiltroApiTests(_BaseMalla, APITestCase):
         self.assertEqual(resp.data['id_malla'], malla.id_malla)
 
 
+class CalendarioMallasApiTests(_BaseMalla, APITestCase):
+    """RF-14: GET /api/mallas/calendario/?desde=&hasta= (fecha y estado, máx. 62 días)."""
+
+    URL = '/api/mallas/calendario/'
+
+    def setUp(self):
+        self._preparar()
+        self.encargado = Usuario.objects.create_user(
+            'encargado-cal@test.cl', _rut_valido(), 'Ana', 'Planificadora', 'clave-segura-123',
+            id_rol=Rol.objects.get(pk=Roles.PLANIFICADOR),
+        )
+        self.client.force_authenticate(self.encargado)
+        self.borrador = self._malla(_dia(1))
+        self.publicada = self._malla(_dia(3), publicada=True)
+        self._turno(self.publicada, self.primero)
+        self.fuera = self._malla(_dia(40))
+
+    def _get(self, desde, hasta):
+        params = {}
+        if desde is not None:
+            params['desde'] = desde.isoformat() if hasattr(desde, 'isoformat') else desde
+        if hasta is not None:
+            params['hasta'] = hasta.isoformat() if hasattr(hasta, 'isoformat') else hasta
+        return self.client.get(self.URL, params)
+
+    def test_devuelve_borradores_y_publicadas_del_rango_en_orden(self):
+        resp = self._get(_dia(0), _dia(6))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data, [
+            {'id_malla': self.borrador.id_malla, 'fecha': _dia(1).isoformat(), 'estado': 'borrador'},
+            {'id_malla': self.publicada.id_malla, 'fecha': _dia(3).isoformat(), 'estado': 'publicada'},
+        ])
+
+    def test_formato_liviano_sin_turnos_ni_faenas(self):
+        resp = self._get(_dia(3), _dia(3))
+        self.assertEqual(set(resp.data[0]), {'id_malla', 'fecha', 'estado'})
+
+    def test_extremos_inclusivos(self):
+        fechas = [m['fecha'] for m in self._get(_dia(1), _dia(3)).data]
+        self.assertEqual(fechas, [_dia(1).isoformat(), _dia(3).isoformat()])
+
+    def test_una_consulta_sin_importar_cuantas_mallas(self):
+        for n in range(5, 30):
+            self._malla(_dia(n))
+        with self.assertNumQueries(1):
+            resp = self._get(_dia(0), _dia(41))
+        self.assertEqual(len(resp.data), 28)
+
+    def test_62_dias_se_acepta_y_63_no(self):
+        self.assertEqual(self._get(_dia(0), _dia(61)).status_code, 200)
+        resp = self._get(_dia(0), _dia(62))
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('62 días', str(resp.data))
+
+    def test_fechas_obligatorias(self):
+        self.assertEqual(self._get(None, _dia(6)).status_code, 400)
+        self.assertEqual(self._get(_dia(0), None).status_code, 400)
+        self.assertEqual(self._get(None, None).status_code, 400)
+
+    def test_desde_posterior_a_hasta_400(self):
+        self.assertEqual(self._get(_dia(6), _dia(0)).status_code, 400)
+
+    def test_fecha_invalida_400(self):
+        self.assertEqual(self._get('16-11-2026', _dia(6)).status_code, 400)
+
+    def test_solo_quien_planifica(self):
+        for rol in (Roles.TRABAJADOR, Roles.ADMINISTRADOR):
+            otro = Usuario.objects.create_user(
+                f'rol{rol}-cal@test.cl', _rut_valido(), 'Otro', 'Rol', 'clave-segura-123',
+                id_rol=Rol.objects.get(pk=rol),
+            )
+            self.client.force_authenticate(otro)
+            self.assertEqual(self._get(_dia(0), _dia(6)).status_code, 403)
+        self.client.force_authenticate(None)
+        self.assertEqual(self._get(_dia(0), _dia(6)).status_code, 401)
+
+
 class AvisosEnMallaApiTests(_BaseMalla, APITestCase):
     """Avisos por turno: advertencia de pendientes en candidatos y marca en la malla."""
 

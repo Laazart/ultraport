@@ -112,15 +112,6 @@
   color: #0A1420;
 }
 
-.gm-franja-cabecera {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
 .gm-ver-fecha {
   display: inline-flex;
   align-items: center;
@@ -130,80 +121,67 @@
   color: #A9B6C6;
 }
 
-.gm-sin-malla { margin: -4px 0 12px; }
+.gm-sin-malla { margin: 12px 0 0; }
 .gm-sin-malla i { color: #F2A63D; }
 
-.gm-franja { display: flex; align-items: stretch; gap: 6px; }
-
-.gm-franja-scroll {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  padding: 2px 2px 8px;
-  scrollbar-width: thin;
-  scrollbar-color: #1E3349 transparent;
+/* Calendario de mallas (RF-14): verde publicada, amarillo borrador, neutro sin malla. */
+.gm-cal-publicada,
+.cal-muestra.gm-cal-publicada {
+  background: rgba(111, 207, 151, 0.16);
+  border-color: #2F6B4A;
 }
 
-.gm-franja-flecha {
-  flex: 0 0 32px;
-  background: #0A1420;
-  border: 1px solid #1E3349;
-  color: #E9EEF5;
-  border-radius: 8px;
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-  margin-bottom: 8px;
+.gm-cal-borrador,
+.cal-muestra.gm-cal-borrador {
+  background: rgba(242, 201, 76, 0.16);
+  border-color: #7A6421;
 }
 
-.gm-franja-flecha:hover:not(:disabled) { border-color: #F2A63D; color: #F2A63D; }
-.gm-franja-flecha:disabled { opacity: 0.3; cursor: default; }
-
-.gm-chip {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-width: 104px;
-  scroll-snap-align: start;
-  background: #0A1420;
-  border: 1px solid #1E3349;
-  color: #E9EEF5;
-  border-radius: 10px;
-  padding: 8px 12px;
-  font-size: 13px;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.gm-chip:hover { border-color: #F2A63D; }
-.gm-chip.pasada { opacity: 0.7; }
-
-.gm-chip-dia {
+.gm-cal-estado {
+  margin-top: auto;
   font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #7E90A8;
 }
 
-.gm-chip-fecha { font-weight: 500; }
+.gm-cal-publicada .gm-cal-estado { color: #6FCF97; }
+.gm-cal-borrador .gm-cal-estado { color: #F2C94C; }
 
-.gm-chip.hoy { border-style: dashed; border-color: #F2A63D; }
-.gm-chip.hoy .gm-chip-dia { color: #F2A63D; }
+/* "Planificar" aparece al pasar o enfocar un día futuro sin malla. */
+.gm-cal-planificar {
+  margin-top: auto;
+  font-size: 11px;
+  color: #F2A63D;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
 
-.gm-chip.activa {
-  border-style: solid;
+.cal-dia:hover .gm-cal-planificar,
+.cal-dia:focus-visible .gm-cal-planificar,
+.cal-dia.elegido .gm-cal-planificar { opacity: 1; }
+
+.cal-dia.abierta,
+.cal-dia.elegido {
   border-color: #F2A63D;
-  background: rgba(242, 166, 61, 0.14);
   box-shadow: 0 0 0 1px #F2A63D inset;
-  opacity: 1;
 }
+
+.gm-iniciar-dia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(242, 166, 61, 0.45);
+  border-radius: 10px;
+  background: rgba(242, 166, 61, 0.08);
+  font-size: 13.5px;
+  color: #E9EEF5;
+}
+
+.gm-iniciar-dia i { color: #F2A63D; }
+.gm-iniciar-dia .gm-row { margin: 0; }
 
 .gm-badge {
   font-size: 11px;

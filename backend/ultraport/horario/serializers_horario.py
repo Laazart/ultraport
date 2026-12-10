@@ -19,6 +19,24 @@ class RangoFechasSerializer(serializers.Serializer):
         return attrs
 
 
+MAX_DIAS_RANGO = 62
+
+
+class RangoLimitadoSerializer(serializers.Serializer):
+    """?desde=&hasta= obligatorios (AAAA-MM-DD, ambos inclusive), de a lo más
+    MAX_DIAS_RANGO días: alcanza para la grilla de un mes y para unos dos meses."""
+    desde = serializers.DateField(error_messages={'required': 'Indica la fecha "desde".'})
+    hasta = serializers.DateField(error_messages={'required': 'Indica la fecha "hasta".'})
+
+    def validate(self, attrs):
+        desde, hasta = attrs['desde'], attrs['hasta']
+        if desde > hasta:
+            raise serializers.ValidationError('La fecha "desde" no puede ser posterior a "hasta".')
+        if (hasta - desde).days + 1 > MAX_DIAS_RANGO:
+            raise serializers.ValidationError(f'El rango no puede superar los {MAX_DIAS_RANGO} días.')
+        return attrs
+
+
 class TrabajadorHorarioSerializer(serializers.Serializer):
     codigo = serializers.CharField()
     nombre = serializers.CharField()

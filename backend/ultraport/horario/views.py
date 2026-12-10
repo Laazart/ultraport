@@ -11,9 +11,10 @@ from django.utils import timezone
 from rest_framework.decorators import action
 
 from .reglas import MSG_AVISO_PENDIENTE, avisos_que_cubren, evaluar_candidatos
-from .serializers_horario import FiltroFechaSerializer, RangoFechasSerializer
+from .serializers_horario import FiltroFechaSerializer, RangoFechasSerializer, RangoLimitadoSerializer
 from .serializers import (
     AsignacionSerializer, BloqueTurnoSerializer, CopiarFaenasSerializer, MallaSerializer, MoverAsignacionSerializer,
+    MallaCalendarioSerializer,
     ReemplazarAsignacionSerializer, TurnoSerializer, CambiarEstadoSerializer, NotificacionInasistenciaSerializer,
     horario_de, nombre_turno, AreaSerializer, FaenaSerializer, CrearFaenaSerializer,
     EditarFaenaSerializer, MoverFaenaSerializer, AgregarPuestoSerializer, CambiarCuposSerializer,
@@ -129,6 +130,20 @@ class MallaViewSet(viewsets.ReadOnlyModelViewSet):
         if 'hasta' in filtro.validated_data:
             qs = qs.filter(fecha__lte=filtro.validated_data['hasta'])
         return qs
+
+    @action(detail=False, methods=['get'])
+    def calendario(self, request):
+        """RF-14: fecha y estado de las mallas de ?desde=&hasta= (máx. 62 días), en una consulta."""
+        filtro = RangoLimitadoSerializer(data=request.query_params)
+        filtro.is_valid(raise_exception=True)
+        rango = (filtro.validated_data['desde'], filtro.validated_data['hasta'])
+        mallas = (
+            Malla.objects
+            .filter(fecha__range=rango)
+            .only('id_malla', 'fecha', 'estado')
+            .order_by('fecha')
+        )
+        return Response(MallaCalendarioSerializer(mallas, many=True).data)
 
     @action(detail=False, methods=['post'], url_path='iniciar-dia')
     def iniciar_dia(self, request):

@@ -287,6 +287,14 @@ class MallaSerializer(serializers.ModelSerializer):
         fields = ['id_malla', 'fecha', 'estado', 'faenas', 'turnos']
 
 
+class MallaCalendarioSerializer(serializers.ModelSerializer):
+    """Solo lo que pinta el calendario de gestión: fecha y estado, sin turnos."""
+
+    class Meta:
+        model = Malla
+        fields = ['id_malla', 'fecha', 'estado']
+
+
 class CopiarFaenasSerializer(serializers.Serializer):
     fecha_origen = serializers.DateField(help_text='Día cuya malla se copia.')
 
