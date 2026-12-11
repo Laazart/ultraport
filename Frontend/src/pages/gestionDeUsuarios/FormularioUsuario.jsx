@@ -379,15 +379,6 @@ const FormularioUsuario = () => {
     setTimeout(() => navigate('/usuarios'), 1500);
   };
 
-  const labelStyle = {
-    fontSize: '13px', 
-    textTransform: 'uppercase', 
-    letterSpacing: '0.05em',
-    color: '#A0B2C6', 
-    fontWeight: '600',
-    marginBottom: '8px'
-  };
-
   return (
     <div className="up-shell">
       <div className="up-topbar">
@@ -430,7 +421,7 @@ const FormularioUsuario = () => {
         <div className="up-table-wrapper p-4 p-md-5" style={{textAlign: 'left'}}>
           
           {error && (
-            <div ref={alertaRef} role="alert" className="alert alert-danger" style={{backgroundColor: 'rgba(226, 87, 76, 0.1)', color: '#F2867D', border: '1px solid #E2574C'}}>
+            <div ref={alertaRef} role="alert" className="alert alert-danger up-alerta-error">
               {error}
             </div>
           )}
@@ -445,7 +436,7 @@ const FormularioUsuario = () => {
               {/* izquierda */}
               <div className="row mb-4">
                 <div className="col-md-6">
-                  <label className="form-label" style={labelStyle}>RUT</label>
+                  <label className="form-label up-etiqueta">RUT</label>
                   <input
                     type="text"
                     className={claseCampo('form-control up-input', 'rut')}
@@ -460,7 +451,7 @@ const FormularioUsuario = () => {
                 </div>
                 {/* derecha */}
                 <div className="col-md-6 mt-3 mt-md-0">
-                  <label className="form-label" style={labelStyle}>Correo Electrónico</label>
+                  <label className="form-label up-etiqueta">Correo Electrónico</label>
                   <input
                     type="email"
                     className={claseCampo('form-control up-input', 'correo')}
@@ -477,7 +468,7 @@ const FormularioUsuario = () => {
               {/* izquierda */}
               <div className="row mb-4">
                 <div className="col-md-6">
-                  <label className="form-label" style={labelStyle}>Nombres</label>
+                  <label className="form-label up-etiqueta">Nombres</label>
                   <input
                     type="text"
                     className={claseCampo('form-control up-input', 'nombres')}
@@ -492,7 +483,7 @@ const FormularioUsuario = () => {
                 </div>
                 {/* derecha */}
                 <div className="col-md-6 mt-3 mt-md-0">
-                  <label className="form-label" style={labelStyle}>Apellidos</label>
+                  <label className="form-label up-etiqueta">Apellidos</label>
                   <input
                     type="text"
                     className={claseCampo('form-control up-input', 'apellidos')}
@@ -509,8 +500,8 @@ const FormularioUsuario = () => {
               {/* izquierda */}
               <div className="row mb-4">
                 <div className="col-md-6">
-                    <label className="form-label" style={labelStyle}>
-                      Contraseña {esModoEdicion && <span className="text-muted" style={{textTransform: 'none', fontSize: '11px'}}>(Opcional)</span>}
+                    <label className="form-label up-etiqueta">
+                      Contraseña {esModoEdicion && <span className="up-opcional">(Opcional)</span>}
                     </label>
                     <input 
                       type="password" 
@@ -533,7 +524,7 @@ const FormularioUsuario = () => {
                 </div>
                 {/* derecha */}
                 <div className="col-md-6 mt-3 mt-md-0">
-                    <label className="form-label" style={labelStyle}>Rol del Sistema</label>
+                    <label className="form-label up-etiqueta">Rol del Sistema</label>
                     <select 
                       className={claseCampo('form-select up-input', 'id_rol')}
                       name="id_rol"
@@ -555,7 +546,7 @@ const FormularioUsuario = () => {
               <div className="row mb-4">
                 {/*  */}
                   <div className="col-md-6">
-                        <label className="form-label" style={labelStyle}>Contrato</label>
+                        <label className="form-label up-etiqueta">Contrato</label>
                         <select 
                           className={claseCampo('form-select up-input', 'id_contrato')}
                           name="id_contrato"
@@ -574,8 +565,8 @@ const FormularioUsuario = () => {
                   </div>
                 {/* derecha */}
                 <div className="col-md-6 mt-3 mt-md-0" >
-                        <label className="form-label" style={labelStyle}>
-                          Teléfono <span className="text-muted" style={{textTransform: 'none', fontSize: '11px'}}>(Opcional)</span>
+                        <label className="form-label up-etiqueta">
+                          Teléfono <span className="up-opcional">(Opcional)</span>
                         </label>
                         <input
                           type="tel"
@@ -596,7 +587,7 @@ const FormularioUsuario = () => {
                   {esModoEdicion && (
                     <div className="col-md-6">
                       
-                      <label className="form-label" style=  {labelStyle}>Estado de Cuenta
+                      <label className="form-label up-etiqueta">Estado de Cuenta
                       </label>
                       <select 
                         className={claseCampo('form-select up-input', 'estado')}
@@ -614,16 +605,16 @@ const FormularioUsuario = () => {
               </div>
 
               {/* Competencias */}
-              <hr style={{borderColor: '#1E3349', margin: '32px 0 24px'}} />
+              <hr className="up-separador" style={{margin: '32px 0 24px'}} />
               <h5 className="text-light mb-1">Competencias</h5>
-              <p style={{color: '#A0B2C6', fontSize: '13px'}}>
+              <p className="up-txt-suave" style={{fontSize: '13px'}}>
                 Puestos, licencias y maquinaria que el validador de asignación considera para los turnos.
               </p>
 
               <div className="mb-4">
-                <label className="form-label" style={labelStyle}>Puestos</label>
+                <label className="form-label up-etiqueta">Puestos</label>
                 {catalogo.puestos.length === 0 ? (
-                  <div style={{color: '#A0B2C6', fontSize: '14px'}}>No hay puestos registrados.</div>
+                  <div className="up-txt-suave" style={{fontSize: '14px'}}>No hay puestos registrados.</div>
                 ) : (
                   <div className="d-flex flex-wrap gap-3">
                     {catalogo.puestos.map((p) => (
@@ -645,16 +636,16 @@ const FormularioUsuario = () => {
               </div>
 
               <div className="mb-4">
-                <label className="form-label" style={labelStyle}>Licencias</label>
+                <label className="form-label up-etiqueta">Licencias</label>
                 {licencias.length === 0 && (
-                  <div className="mb-2" style={{color: '#A0B2C6', fontSize: '14px'}}>Sin licencias registradas.</div>
+                  <div className="mb-2 up-txt-suave" style={{fontSize: '14px'}}>Sin licencias registradas.</div>
                 )}
                 {licencias.map((fila) => {
                   const vencida = fila.fecha_vencimiento && fila.fecha_vencimiento < hoyISO();
                   return (
                     <div className="row g-2 mb-2 align-items-end" key={fila.clave}>
                       <div className="col-md-4">
-                        <small style={{color: '#A0B2C6'}}>Tipo</small>
+                        <small className="up-txt-suave">Tipo</small>
                         <select
                           className="form-select up-input"
                           value={fila.id_tipo_licencia}
@@ -671,7 +662,7 @@ const FormularioUsuario = () => {
                         </select>
                       </div>
                       <div className="col-md-3">
-                        <small style={{color: '#A0B2C6'}}>Emisión</small>
+                        <small className="up-txt-suave">Emisión</small>
                         <input
                           type="date"
                           className="form-control up-input"
@@ -681,13 +672,12 @@ const FormularioUsuario = () => {
                         />
                       </div>
                       <div className="col-md-3">
-                        <small style={{color: vencida ? '#F2867D' : '#A0B2C6'}}>
+                        <small className={vencida ? 'up-txt-error' : 'up-txt-suave'}>
                           Vencimiento{vencida && ' (vencida)'}
                         </small>
                         <input
                           type="date"
-                          className="form-control up-input"
-                          style={vencida ? {borderColor: '#E2574C'} : undefined}
+                          className={`form-control up-input${vencida ? ' up-input-vencida' : ''}`}
                           value={fila.fecha_vencimiento}
                           min={fila.fecha_emision || undefined}
                           onChange={(e) => cambiarLicencia(fila.clave, 'fecha_vencimiento', e.target.value)}
@@ -713,9 +703,9 @@ const FormularioUsuario = () => {
               </div>
 
               <div className="mb-4">
-                <label className="form-label" style={labelStyle}>Maquinaria certificada</label>
+                <label className="form-label up-etiqueta">Maquinaria certificada</label>
                 {maquinarias.length === 0 && (
-                  <div className="mb-2" style={{color: '#A0B2C6', fontSize: '14px'}}>Sin certificaciones registradas.</div>
+                  <div className="mb-2 up-txt-suave" style={{fontSize: '14px'}}>Sin certificaciones registradas.</div>
                 )}
                 {maquinarias.map((fila) => {
                   const vencida = fila.fecha_vencimiento && fila.fecha_vencimiento < hoyISO();
@@ -724,7 +714,7 @@ const FormularioUsuario = () => {
                     <div className="mb-2" key={fila.clave}>
                       <div className="row g-2 align-items-end">
                         <div className="col-md-5">
-                          <small style={{color: '#A0B2C6'}}>Máquina</small>
+                          <small className="up-txt-suave">Máquina</small>
                           <select
                             className="form-select up-input"
                             value={fila.id_maquinaria}
@@ -741,13 +731,12 @@ const FormularioUsuario = () => {
                           </select>
                         </div>
                         <div className="col-md-5">
-                          <small style={{color: vencida ? '#F2867D' : '#A0B2C6'}}>
+                          <small className={vencida ? 'up-txt-error' : 'up-txt-suave'}>
                             Vencimiento (opcional){vencida && ' (vencida)'}
                           </small>
                           <input
                             type="date"
-                            className="form-control up-input"
-                            style={vencida ? {borderColor: '#E2574C'} : undefined}
+                            className={`form-control up-input${vencida ? ' up-input-vencida' : ''}`}
                             value={fila.fecha_vencimiento}
                             onChange={(e) => cambiarMaquinaria(fila.clave, 'fecha_vencimiento', e.target.value)}
                           />
@@ -759,7 +748,7 @@ const FormularioUsuario = () => {
                         </div>
                       </div>
                       {aviso && (
-                        <div className="mt-1" style={{color: '#F2A63D', fontSize: '13px'}}>
+                        <div className="mt-1 up-txt-acento" style={{fontSize: '13px'}}>
                           <i className="bi bi-exclamation-triangle me-1"></i>{aviso}
                         </div>
                       )}
@@ -775,7 +764,7 @@ const FormularioUsuario = () => {
                   <i className="bi bi-plus-lg"></i> Agregar máquina
                 </button>
               </div>
-              <hr style={{borderColor: '#1E3349', margin: '40px 0 20px'}} />
+              <hr className="up-separador" style={{margin: '40px 0 20px'}} />
               <div className="d-flex justify-content-end gap-3 mt-4">
                 <button type="button" onClick={() => navigate('/usuarios')} className="btn-secondary">
                   Cancelar

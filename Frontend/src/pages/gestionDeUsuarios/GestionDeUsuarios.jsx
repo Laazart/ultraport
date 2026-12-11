@@ -225,7 +225,7 @@ const GestionDeUsuarios = () => {
         </div>
 
         {(error || errorCatalogos) && (
-          <div className="alert alert-danger" style={{backgroundColor: 'rgba(226, 87, 76, 0.1)', color: '#F2867D', border: '1px solid #E2574C'}}>
+          <div className="alert alert-danger up-alerta-error">
             {error || errorCatalogos}
           </div>
         )}
