@@ -72,18 +72,3 @@
 .login-page-wrapper .form-control:not(:focus) {
   border-color: var(--login-borde-campo);
 }
-
-.sso-section {
-  border-top-color: rgba(255, 255, 255, 0.1) !important;
-}
-
-.sso-title {
-  font-size: 13px;
-  letter-spacing: 1px;
-}
-
-
-.ms-icon .red { background-color: #f25022; }
-.ms-icon .green { background-color: #7fba00; }
-.ms-icon .blue { background-color: #00a4ef; }
-.ms-icon .yellow { background-color: #ffb900; }

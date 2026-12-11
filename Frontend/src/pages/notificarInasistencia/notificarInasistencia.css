@@ -17,8 +17,8 @@
   max-width: 1040px;
   margin: 0 auto;
   width: 100%;
-  background: #101C2C;
-  border: 1px solid #1E3349;
+  background: var(--up-superficie);
+  border: 1px solid var(--up-borde);
   border-radius: 10px;
   padding: 22px 20px;
 }
@@ -26,37 +26,37 @@
 .ina-panel-titulo {
   font-size: 15px;
   font-weight: 600;
-  color: #F4F7FB;
+  color: var(--up-titulo);
   margin: 0 0 16px;
 }
 
 .ina-label {
   display: block;
   font-size: 12.5px;
-  color: #A9B6C6;
+  color: var(--up-texto-gris);
   margin: 12px 0 6px;
 }
 
 .ina-input.form-control {
-  background: #0A1420;
-  border: 1px solid #1E3349;
-  color: #E9EEF5;
+  background: var(--up-fondo);
+  border: 1px solid var(--up-borde-control);
+  color: var(--up-texto);
   font-size: 14px;
 }
 
 .ina-input.form-control:focus {
-  background: #0A1420;
-  color: #E9EEF5;
-  border-color: #F2A63D;
+  background: var(--up-fondo);
+  color: var(--up-texto);
+  border-color: var(--up-acento-borde);
   box-shadow: 0 0 0 2px rgba(242, 166, 61, 0.2);
 }
 
 .ina-input.form-control::placeholder {
-  color: #5C6F87;
+  color: var(--up-texto-tenue);
 }
 
 .ina-input[type="date"] {
-  color-scheme: dark;
+  color-scheme: var(--up-color-scheme);
 }
 
 .ina-fila {
@@ -68,8 +68,8 @@
 .ina-btn {
   margin-top: 20px;
   width: 100%;
-  background: #F2A63D;
-  color: #0A1420;
+  background: var(--up-acento);
+  color: var(--up-sobre-acento);
   border: none;
   border-radius: 8px;
   padding: 10px 14px;
@@ -80,7 +80,7 @@
 }
 
 .ina-btn:hover:not(:disabled) {
-  background: #F5B85F;
+  background: var(--up-acento-suave);
 }
 
 .ina-btn:disabled {
@@ -89,7 +89,7 @@
 }
 
 .ina-muted {
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
   font-size: 12.5px;
 }
 
@@ -105,10 +105,10 @@
 }
 
 .ina-item {
-  border: 1px solid #1E3349;
+  border: 1px solid var(--up-borde);
   border-radius: 8px;
   padding: 12px 14px;
-  background: #0E1826;
+  background: var(--up-superficie-2);
 }
 
 .ina-item-top,
@@ -122,24 +122,24 @@
 .ina-item-pie {
   margin-top: 8px;
   font-size: 12px;
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
 }
 
 .ina-fechas {
   font-size: 13px;
   font-weight: 600;
-  color: #E9EEF5;
+  color: var(--up-texto);
 }
 
 .ina-motivo {
   font-size: 13px;
-  color: #C7D1DE;
+  color: var(--up-texto-2);
   margin-top: 6px;
   word-break: break-word;
 }
 
 .ina-link {
-  color: #F2A63D;
+  color: var(--up-acento-texto);
   text-decoration: none;
   font-size: 12.5px;
   white-space: nowrap;
@@ -159,19 +159,19 @@
 }
 
 .ina-badge-pendiente {
-  color: #F2C46D;
+  color: var(--up-amarillo);
   border-color: rgba(242, 196, 109, 0.4);
   background: rgba(242, 196, 109, 0.1);
 }
 
 .ina-badge-aprobado {
-  color: #6FD39B;
+  color: var(--up-exito-texto);
   border-color: rgba(111, 211, 155, 0.4);
   background: rgba(111, 211, 155, 0.1);
 }
 
 .ina-badge-rechazado {
-  color: #F2867D;
+  color: var(--up-peligro-texto);
   border-color: rgba(226, 87, 76, 0.4);
   background: rgba(226, 87, 76, 0.1);
 }
@@ -185,8 +185,8 @@
 
 .ina-chip {
   background: transparent;
-  border: 1px solid #1E3349;
-  color: #C7D1DE;
+  border: 1px solid var(--up-borde);
+  color: var(--up-texto-2);
   padding: 6px 14px;
   border-radius: 999px;
   font-size: 12.5px;
@@ -196,8 +196,8 @@
 
 .ina-chip:hover,
 .ina-chip.activo {
-  border-color: #F2A63D;
-  color: #F2A63D;
+  border-color: var(--up-acento-borde);
+  color: var(--up-acento-texto);
   background: rgba(242, 166, 61, 0.08);
 }
 
@@ -205,23 +205,23 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
-  color: #E9EEF5;
+  color: var(--up-texto);
 }
 
 .ina-tabla th {
   text-align: left;
   font-size: 11.5px;
   font-weight: 600;
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 8px 10px;
-  border-bottom: 1px solid #1E3349;
+  border-bottom: 1px solid var(--up-borde);
 }
 
 .ina-tabla td {
   padding: 12px 10px;
-  border-bottom: 1px solid #16283C;
+  border-bottom: 1px solid var(--up-superficie-hover);
   vertical-align: top;
 }
 
@@ -246,27 +246,27 @@
   align-items: center;
   justify-content: center;
   background: transparent;
-  border: 1px solid #1E3349;
+  border: 1px solid var(--up-borde);
   border-radius: 8px;
-  color: #C7D1DE;
+  color: var(--up-texto-2);
   cursor: pointer;
   transition: border-color .15s ease, color .15s ease, background .15s ease;
 }
 
 .ina-accion:hover:not(:disabled) {
-  border-color: #F2A63D;
-  color: #F2A63D;
+  border-color: var(--up-acento-borde);
+  color: var(--up-acento-texto);
 }
 
 .ina-accion.aprobar:hover:not(:disabled) {
-  border-color: #6FD39B;
-  color: #6FD39B;
+  border-color: var(--up-exito-texto);
+  color: var(--up-exito-texto);
   background: rgba(111, 211, 155, 0.08);
 }
 
 .ina-accion.rechazar:hover:not(:disabled) {
-  border-color: #E2574C;
-  color: #F2867D;
+  border-color: var(--up-peligro);
+  color: var(--up-peligro-texto);
   background: rgba(226, 87, 76, 0.08);
 }
 
@@ -277,7 +277,7 @@
 
 /* Turnos del aviso */
 .ina-turnos {
-  border: 1px solid #1E3349;
+  border: 1px solid var(--up-borde);
   border-radius: 8px;
   padding: 10px 12px 4px;
   margin: 0 0 14px;
@@ -302,35 +302,35 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #C7D1DE;
+  color: var(--up-texto-2);
   cursor: pointer;
 }
 
-.ina-turno-opcion input { accent-color: #F2A63D; }
+.ina-turno-opcion input { accent-color: var(--up-acento-borde); }
 
 .ina-ayuda {
   font-size: 12px;
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
   margin: 0 0 6px;
 }
 
-.ina-ayuda i { color: #F2A63D; margin-right: 4px; }
+.ina-ayuda i { color: var(--up-acento-texto); margin-right: 4px; }
 
 .ina-turnos-aviso {
   font-size: 12px;
-  color: #A9B6C6;
+  color: var(--up-texto-gris);
   margin: 4px 0;
 }
 
 /* Conflictos al aprobar */
 .ina-conflictos {
-  border: 1px solid #6B4A1F;
+  border: 1px solid var(--up-acento-borde-suave);
   background: rgba(242, 166, 61, 0.08);
   border-radius: 8px;
   padding: 12px 14px;
   margin-bottom: 14px;
   font-size: 13px;
-  color: #E9EEF5;
+  color: var(--up-texto);
 }
 
 .ina-conflictos-cabecera {
@@ -341,12 +341,12 @@
   margin-bottom: 4px;
 }
 
-.ina-conflictos-cabecera i { color: #F2A63D; }
+.ina-conflictos-cabecera i { color: var(--up-acento-texto); }
 
 .ina-conflictos-cerrar {
   background: transparent;
   border: none;
-  color: #A9B6C6;
+  color: var(--up-texto-gris);
   cursor: pointer;
 }
 
@@ -367,13 +367,13 @@
 }
 
 .ina-badge-malla-publicada {
-  color: #6FCF97;
-  border-color: #2F6B4A;
+  color: var(--up-verde);
+  border-color: var(--up-verde-borde);
   background: rgba(111, 207, 151, 0.08);
 }
 
 .ina-badge-malla-borrador {
-  color: #F2A63D;
-  border-color: #6B4A1F;
+  color: var(--up-acento-texto);
+  border-color: var(--up-acento-borde-suave);
   background: rgba(242, 166, 61, 0.08);
 }

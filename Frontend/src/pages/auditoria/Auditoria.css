@@ -10,7 +10,7 @@
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #A0B2C6;
+  color: var(--up-texto-suave);
   font-weight: 600;
   margin-bottom: 6px;
 }
@@ -28,8 +28,8 @@
   margin: 4px 0 0;
   padding: 4px 0;
   list-style: none;
-  background: #0F1D2C;
-  border: 1px solid #1E3349;
+  background: var(--up-superficie-menu);
+  border: 1px solid var(--up-borde);
   border-radius: 8px;
   max-height: 240px;
   overflow-y: auto;
@@ -40,7 +40,7 @@
   text-align: left;
   background: none;
   border: none;
-  color: #E9EEF5;
+  color: var(--up-texto);
   padding: 8px 12px;
   font-size: 14px;
 }
@@ -58,9 +58,9 @@
   gap: 8px;
   min-height: 38px;
   padding: 6px 10px;
-  border: 1px solid #F2A63D;
+  border: 1px solid var(--up-acento-borde);
   border-radius: 8px;
-  color: #F2A63D;
+  color: var(--up-acento-texto);
   background: rgba(242, 166, 61, 0.1);
   font-size: 14px;
 }
@@ -78,12 +78,12 @@
 }
 
 .aud-secundario {
-  color: #A0B2C6;
+  color: var(--up-texto-suave);
   font-size: 12px;
 }
 
 .aud-detalle {
   font-size: 13px;
-  color: #E9EEF5;
+  color: var(--up-texto);
   min-width: 220px;
 }

@@ -24,6 +24,7 @@
   --up-tabla-cabecera: rgba(10, 20, 32, 0.4);
   --up-fila-hover: rgba(30, 51, 73, 0.3);
   --up-superficie-2: #0E1826;
+  --up-superficie-menu: #0F1D2C;
   --up-faena-fondo: rgba(14, 24, 38, 0.4);
   --up-sombra-panel: rgba(0, 0, 0, 0.45);
 
@@ -124,6 +125,11 @@
   --login-sobre-acento: #0A1420;
   --login-borde-campo: #DEE2E6;
   --login-borde-boton: #A9B6C6;
+
+  /* Ojo de CampoPassword: el campo es blanco en ambos temas, mismo valor
+     (el tema claro no lo redefine). Ícono 4,7:1 y hover 15,4:1. */
+  --up-icono-campo: #6C757D;
+  --up-icono-campo-hover: #212529;
 }
 
 :root[data-tema='claro'] {
@@ -138,6 +144,7 @@
   --up-tabla-cabecera: rgba(15, 28, 44, 0.04);
   --up-fila-hover: rgba(15, 28, 44, 0.05);
   --up-superficie-2: #F7F9FC;
+  --up-superficie-menu: #FFFFFF;
   --up-faena-fondo: rgba(15, 28, 44, 0.02);
   --up-sombra-panel: rgba(15, 28, 44, 0.15);
 
@@ -236,4 +243,10 @@
 /* text-warning de Bootstrap (#FFC107) no se ve sobre blanco: en claro, naranja oscuro. */
 :root[data-tema='claro'] .up-shell .text-warning {
   color: var(--up-acento-texto) !important;
+}
+
+/* text-muted de Bootstrap es gris oscuro (1,1:1 sobre el fondo oscuro): en las
+   páginas internas usa el gris tenue del tema en ambos (5,3 / 5,2:1). */
+.up-shell .text-muted {
+  color: var(--up-texto-tenue) !important;
 }
