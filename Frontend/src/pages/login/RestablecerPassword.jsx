@@ -4,6 +4,7 @@ import authService from '../../services/auth';
 import { mensajeError } from '../../services/api';
 import CampoPassword from '../../components/CampoPassword';
 import './login.css';
+import BotonTema from '../../components/tema/BotonTema';
 
 function RestablecerPassword() {
   const [searchParams] = useSearchParams();
@@ -54,6 +55,7 @@ function RestablecerPassword() {
 
   return (
     <div className="login-page-wrapper d-flex vh-100 w-100">
+      <BotonTema className="up-tema-login" />
       <div className="left-side d-none d-md-block"></div>
 
       <div className="right-side d-flex justify-content-center align-items-center flex-fill">
@@ -67,7 +69,7 @@ function RestablecerPassword() {
             <div className="logo-text">ULTRAPORT</div>
           </div>
           
-          <p className="subtitle text-white text-center mb-4">
+          <p className="subtitle text-center mb-4">
             Cree una nueva contraseña segura.
           </p>
 
@@ -101,7 +103,7 @@ function RestablecerPassword() {
             </button>
           </form>
 
-          <Link to="/login" className="forgot-password d-block text-white text-center mb-5">
+          <Link to="/login" className="forgot-password d-block text-center mb-5">
             Cancelar y volver
           </Link>
         </div>

@@ -25,3 +25,23 @@
   outline: 2px solid var(--up-acento);
   outline-offset: 2px;
 }
+
+/* Login y recuperación: fijo arriba a la derecha, con la paleta del login. */
+.up-tema.up-tema-login {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 1030;
+  border-color: var(--login-borde-boton);
+  color: var(--login-texto-2);
+}
+
+.up-tema.up-tema-login:hover {
+  border-color: var(--login-acento);
+  color: var(--login-texto);
+  background: rgba(76, 176, 227, 0.12);
+}
+
+.up-tema.up-tema-login:focus-visible {
+  outline-color: var(--login-acento);
+}

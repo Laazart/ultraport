@@ -86,8 +86,8 @@
 }
 .up-confirm-btn.confirmar.aprobar { background: var(--up-exito); }
 .up-confirm-btn.confirmar.aprobar:hover:not(:disabled) { background: var(--up-exito-hover); }
-.up-confirm-btn.confirmar.rechazar { background: var(--up-peligro); color: var(--up-sobre-peligro); }
-.up-confirm-btn.confirmar.rechazar:hover:not(:disabled) { background: var(--up-peligro-hover); }
+.up-confirm-btn.confirmar.rechazar { background: var(--up-peligro-relleno); color: var(--up-sobre-peligro); }
+.up-confirm-btn.confirmar.rechazar:hover:not(:disabled) { background: var(--up-peligro-relleno-hover); }
 
 .up-confirm-btn:focus-visible {
   outline: 2px solid var(--up-acento);

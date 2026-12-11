@@ -41,8 +41,10 @@
 
   /* Estados */
   --up-peligro: #E2574C;
-  --up-peligro-hover: #D0453A;
   --up-peligro-texto: #F2867D;
+  /* Relleno de botón con texto blanco: ≥ 4,5:1 (antes #E2574C, 3,7:1) */
+  --up-peligro-relleno: #C4382D;
+  --up-peligro-relleno-hover: #A52A21;
   --up-sobre-peligro: #FFFFFF;
   --up-exito: #6FD39B;
   --up-exito-hover: #5CC489;
@@ -57,6 +59,20 @@
 
   /* Controles nativos (calendario de <input type="date">) */
   --up-color-scheme: dark;
+
+  /* Login y recuperación de contraseña: paleta propia (azul marino y celeste).
+     Los campos son de Bootstrap y siguen blancos en ambos temas. */
+  --login-fondo: #1A365D;
+  --login-texto: #FFFFFF;
+  --login-texto-2: #FFFFFF;
+  --login-enlace: #FFFFFF;
+  --login-enlace-hover: #FFFFFF;
+  --login-acento: #4CB0E3;
+  --login-acento-hover: #3A90BE;
+  /* Texto del botón: oscuro, ≥ 4,5:1 (antes blanco, 2,4:1) */
+  --login-sobre-acento: #0A1420;
+  --login-borde-campo: #DEE2E6;
+  --login-borde-boton: #A9B6C6;
 }
 
 :root[data-tema='claro'] {
@@ -84,8 +100,9 @@
   --up-sobre-acento: #0F1C2C;
 
   --up-peligro: #B3261E;
-  --up-peligro-hover: #8F1E18;
   --up-peligro-texto: #B3261E;
+  --up-peligro-relleno: #B3261E;
+  --up-peligro-relleno-hover: #8F1E18;
   --up-sobre-peligro: #FFFFFF;
   --up-exito: #6FD39B;
   --up-exito-hover: #5CC489;
@@ -98,4 +115,15 @@
   --up-amarillo: #7F5A00;
 
   --up-color-scheme: light;
+
+  --login-fondo: #F4F7FB;
+  --login-texto: #1A365D;
+  --login-texto-2: #2B3D53;
+  --login-enlace: #0B6A93;
+  --login-enlace-hover: #084E6C;
+  --login-acento: #4CB0E3;
+  --login-acento-hover: #3A90BE;
+  --login-sobre-acento: #0A1420;
+  --login-borde-campo: #75879C;
+  --login-borde-boton: #75879C;
 }

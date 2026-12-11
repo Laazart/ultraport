@@ -11,7 +11,7 @@
 }
 
 .right-side {
-  background-color: #1a365d;
+  background-color: var(--login-fondo);
   min-width: 400px;
 }
 
@@ -24,12 +24,12 @@
 .logo-icon div {
   width: 34px;
   height: 10px;
-  background-color: #4cb0e3;
+  background-color: var(--login-acento);
   transform: skew(-20deg);
 }
 
 .logo-text {
-  color: #ffffff;
+  color: var(--login-texto);
   font-size: 38px;
   font-weight: 700;
   letter-spacing: 1px;
@@ -37,12 +37,13 @@
 
 .subtitle {
   font-size: 16px;
+  color: var(--login-texto-2);
 }
 
 .btn-acceder {
-  background-color: #4cb0e3 !important;
-  border-color: #4cb0e3 !important;
-  color: #ffffff !important;
+  background-color: var(--login-acento) !important;
+  border-color: var(--login-acento) !important;
+  color: var(--login-sobre-acento) !important;
   border-radius: 6px;
   padding: 12px 40px;
   font-weight: 600;
@@ -50,19 +51,26 @@
 
 .btn-acceder:hover,
 .btn-acceder:focus {
-  background-color: #3a90be !important;
-  border-color: #3a90be !important;
-  color: #ffffff !important;
+  background-color: var(--login-acento-hover) !important;
+  border-color: var(--login-acento-hover) !important;
+  color: var(--login-sobre-acento) !important;
 }
 
 .forgot-password {
   font-size: 14px;
+  color: var(--login-enlace);
   text-decoration: none;
 }
 
 .forgot-password:hover {
   text-decoration: underline;
-  color: #ffffff;
+  color: var(--login-enlace-hover);
+}
+
+/* Campos de Bootstrap: en el tema claro el borde por defecto no llega a 3:1
+   sobre el fondo. En el oscuro el valor es el mismo de Bootstrap. */
+.login-page-wrapper .form-control:not(:focus) {
+  border-color: var(--login-borde-campo);
 }
 
 .sso-section {
