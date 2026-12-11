@@ -23,10 +23,14 @@
   --up-campo-fondo: rgba(10, 20, 32, 0.5);
   --up-tabla-cabecera: rgba(10, 20, 32, 0.4);
   --up-fila-hover: rgba(30, 51, 73, 0.3);
+  --up-superficie-2: #0E1826;
+  --up-faena-fondo: rgba(14, 24, 38, 0.4);
+  --up-sombra-panel: rgba(0, 0, 0, 0.45);
 
   /* Bordes: decorativo (tarjetas, separadores) y de campos (≥ 3:1) */
   --up-borde: #1E3349;
   --up-borde-fuerte: #2B3D53;
+  --up-borde-hover: #2B4A69;
   --up-borde-control: #5A7694;
   /* Campos blancos de Bootstrap: en oscuro, el borde de siempre */
   --up-borde-campo-bs: #DEE2E6;
@@ -40,12 +44,20 @@
   --up-texto-suave: #A0B2C6;
   --up-texto-tenue: #7E90A8;
   --up-texto-deshabilitado: #5C6F87;
+  --up-cal-pasado: #7E90A8;
+  /* Día pasado sobre relleno publicada/borrador: ≥ 4,5:1 (antes 4,2 y 4,1) */
+  --up-cal-pasado-estado: #8A9BB2;
 
   /* Acento naranja: relleno/borde y uso como texto */
   --up-acento: #F2A63D;
   --up-acento-texto: #F2A63D;
   --up-acento-hover: #F3B55C;
   --up-sobre-acento: #0A1420;
+  /* Bordes y contornos en naranja (≥ 3:1 sobre el panel) */
+  --up-acento-borde: #F2A63D;
+  --up-acento-suave: #F5B85F;
+  --up-acento-borde-suave: #6B4A1F;
+  --up-acento-borde-medio: #8A5A1F;
 
   /* Estados */
   --up-peligro: #E2574C;
@@ -53,6 +65,7 @@
   /* Relleno de botón con texto blanco: ≥ 4,5:1 (antes #E2574C, 3,7:1) */
   --up-peligro-relleno: #C4382D;
   --up-peligro-relleno-hover: #A52A21;
+  --up-peligro-borde-suave: #6B2F2A;
   --up-sobre-peligro: #FFFFFF;
   --up-exito: #6FD39B;
   --up-exito-hover: #5CC489;
@@ -67,6 +80,17 @@
   --up-turno3: #A78BFA;
   --up-verde: #6FCF97;
   --up-amarillo: #F2C46D;
+  --up-celeste: #56C1E8;
+  /* Estados de malla: verde publicada, amarillo borrador; marcas de aviso */
+  --up-verde-fondo: rgba(111, 207, 151, 0.16);
+  --up-verde-borde: #2F6B4A;
+  --up-borrador: #F2C94C;
+  --up-borrador-fondo: rgba(242, 201, 76, 0.16);
+  --up-borrador-borde: #7A6421;
+  --up-marca-pendiente: #F2A63D;
+  --up-aviso-texto: #F2C27D;
+  --up-enlace-aviso: #F5B85F;
+  --up-enlace-aviso-hover: #FFD08A;
 
   /* Controles nativos (calendario de <input type="date">) */
   --up-color-scheme: dark;
@@ -97,9 +121,13 @@
   --up-campo-fondo: #F4F7FB;
   --up-tabla-cabecera: rgba(15, 28, 44, 0.04);
   --up-fila-hover: rgba(15, 28, 44, 0.05);
+  --up-superficie-2: #F7F9FC;
+  --up-faena-fondo: rgba(15, 28, 44, 0.02);
+  --up-sombra-panel: rgba(15, 28, 44, 0.15);
 
   --up-borde: #D6DEE8;
   --up-borde-fuerte: #C2CDD9;
+  --up-borde-hover: #A9B8C9;
   --up-borde-control: #75879C;
   --up-borde-campo-bs: #75879C;
 
@@ -111,16 +139,24 @@
   --up-texto-suave: #4A5C72;
   --up-texto-tenue: #5C6F87;
   --up-texto-deshabilitado: #9AA8B8;
+  /* Número de día pasado: ≥ 4,5:1 también sobre el relleno de publicada/borrador */
+  --up-cal-pasado: #4A5C72;
+  --up-cal-pasado-estado: #4A5C72;
 
   --up-acento: #F2A63D;
   --up-acento-texto: #9A5300;
   --up-acento-hover: #F3B55C;
   --up-sobre-acento: #0F1C2C;
+  --up-acento-borde: #C77A12;
+  --up-acento-suave: #F5B85F;
+  --up-acento-borde-suave: #E2B877;
+  --up-acento-borde-medio: #D39A4A;
 
   --up-peligro: #B3261E;
   --up-peligro-texto: #B3261E;
   --up-peligro-relleno: #B3261E;
   --up-peligro-relleno-hover: #8F1E18;
+  --up-peligro-borde-suave: #E5A39D;
   --up-sobre-peligro: #FFFFFF;
   --up-exito: #6FD39B;
   --up-exito-hover: #5CC489;
@@ -132,8 +168,18 @@
   --up-turno1: #0B6A93;
   --up-turno2: #9A5300;
   --up-turno3: #6A3FC8;
-  --up-verde: #1E7A46;
+  --up-verde: #1A6B3E;
   --up-amarillo: #7F5A00;
+  --up-celeste: #0B6A93;
+  --up-verde-fondo: rgba(30, 122, 70, 0.12);
+  --up-verde-borde: #3F8F63;
+  --up-borrador: #7A5600;
+  --up-borrador-fondo: rgba(242, 201, 76, 0.30);
+  --up-borrador-borde: #A88418;
+  --up-marca-pendiente: #B86E00;
+  --up-aviso-texto: #7A4A00;
+  --up-enlace-aviso: #8A4B00;
+  --up-enlace-aviso-hover: #6E3B00;
 
   --up-color-scheme: light;
 

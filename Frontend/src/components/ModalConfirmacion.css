@@ -90,6 +90,6 @@
 .up-confirm-btn.confirmar.rechazar:hover:not(:disabled) { background: var(--up-peligro-relleno-hover); }
 
 .up-confirm-btn:focus-visible {
-  outline: 2px solid var(--up-acento);
+  outline: 2px solid var(--up-acento-borde);
   outline-offset: 2px;
 }

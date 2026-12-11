@@ -136,13 +136,13 @@
 }
 
 .up-card:hover:not(.locked) {
-  border-color: var(--up-acento);
+  border-color: var(--up-acento-borde);
   background: var(--up-superficie-hover);
   transform: translateY(-2px);
 }
 
 .up-card:focus-visible {
-  outline: 2px solid var(--up-acento);
+  outline: 2px solid var(--up-acento-borde);
   outline-offset: 2px;
 }
 
@@ -215,7 +215,7 @@
 }
 
 .up-back:hover {
-  border-color: var(--up-acento);
+  border-color: var(--up-acento-borde);
   color: var(--up-acento-texto);
   background: rgba(242, 166, 61, 0.08);
 }

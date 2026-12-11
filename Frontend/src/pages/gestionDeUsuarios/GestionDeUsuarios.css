@@ -33,7 +33,7 @@
 }
 
 .up-logout:hover { border-color: var(--up-peligro); color: var(--up-peligro-texto); background: rgba(226, 87, 76, 0.08); }
-.up-back:hover { border-color: var(--up-acento); color: var(--up-acento-texto); background: rgba(242, 166, 61, 0.08); }
+.up-back:hover { border-color: var(--up-acento-borde); color: var(--up-acento-texto); background: rgba(242, 166, 61, 0.08); }
 
 .up-subbar { max-width: 1040px; margin: 0 auto 24px; }
 .up-hero { max-width: 1040px; margin: 0 auto; text-align: center; }
@@ -61,7 +61,7 @@
   height: 42px;
   transition: border-color 0.2s;
 }
-.up-search:focus-within { border-color: var(--up-acento); }
+.up-search:focus-within { border-color: var(--up-acento-borde); }
 .up-search i { color: var(--up-texto-tenue); }
 .up-search input { color: var(--up-texto) !important; outline: none; box-shadow: none; }
 .up-search input::placeholder { color: var(--up-texto-tenue); }
@@ -88,7 +88,7 @@
   min-width: 170px;
 }
 .up-filtro select:focus {
-  border-color: var(--up-acento);
+  border-color: var(--up-acento-borde);
   box-shadow: none;
 }
 
@@ -110,7 +110,7 @@
 }
 .up-multiselect-boton.form-select:focus,
 .up-multiselect-boton.form-select[aria-expanded="true"] {
-  border-color: var(--up-acento);
+  border-color: var(--up-acento-borde);
   box-shadow: none;
 }
 .up-multiselect-boton.activo { color: var(--up-acento-texto); }
@@ -234,7 +234,7 @@
   display: flex; align-items: center; justify-content: center;
   cursor: pointer; transition: all 0.2s ease; font-size: 15px;
 }
-.btn-icon.view:hover { border-color: var(--up-acento); color: var(--up-acento-texto); background: rgba(242, 166, 61, 0.1); }
+.btn-icon.view:hover { border-color: var(--up-acento-borde); color: var(--up-acento-texto); background: rgba(242, 166, 61, 0.1); }
 .btn-icon.delete:hover { border-color: var(--up-peligro); color: var(--up-peligro-texto); background: rgba(226, 87, 76, 0.1); }
 
 /* MODAL PERSONALIZADO */
@@ -314,7 +314,7 @@
 .up-notif-error { border-left-color: var(--up-peligro); }
 .up-notif-error > i:first-child { color: var(--up-peligro-texto); }
 
-.up-notif-aviso { border-left-color: var(--up-acento); }
+.up-notif-aviso { border-left-color: var(--up-acento-borde); }
 .up-notif-aviso > i:first-child { color: var(--up-acento-texto); }
 
 .up-notif-cerrar {
