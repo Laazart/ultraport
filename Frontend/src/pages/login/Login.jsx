@@ -5,6 +5,7 @@ import BotonCargando from '../../components/BotonCargando'
 import CampoPassword from '../../components/CampoPassword'
 import './login.css'
 import { useNavigate,Link } from 'react-router-dom'
+import BotonTema from '../../components/tema/BotonTema'
 
 function Login() {
   const [identificador, setIdentificador] = useState('');
@@ -39,6 +40,7 @@ function Login() {
 
   return (
     <div className="login-page-wrapper d-flex vh-100 w-100">
+      <BotonTema className="up-tema-login" />
       <div className="left-side d-none d-md-block"></div>
 
       <div className="right-side d-flex justify-content-center align-items-center flex-fill">
@@ -52,7 +54,7 @@ function Login() {
             <div className="logo-text">ULTRAPORT</div>
           </div>
           
-          <p className="subtitle text-white text-center mb-4">
+          <p className="subtitle text-center mb-4">
             Ingrese su RUT o correo y su contraseña para acceder.
           </p>
 
@@ -89,7 +91,7 @@ function Login() {
             </BotonCargando>
           </form>
 
-          <Link to="/olvide-contrasena" className="forgot-password d-block text-white text-center mb-5">
+          <Link to="/olvide-contrasena" className="forgot-password d-block text-center mb-5">
             ¿Olvidó su contraseña?
           </Link>
         </div>

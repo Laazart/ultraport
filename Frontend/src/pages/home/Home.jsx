@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import authService from '../../services/auth';
 import './home.css';
+import BotonTema from '../../components/tema/BotonTema';
+import LogoUltraport from '../../components/tema/LogoUltraport';
 
 const ROLES = {
   ADMINISTRADOR: 1,
@@ -98,7 +100,7 @@ const Home = () => {
     <div className="up-shell">
       <div className="up-topbar">
         <div className="up-brand">
-          <img src="/logo/logo-ultraport-color.svg" alt="Ultraport" className="up-logo" />
+          <LogoUltraport />
           <span className="sub">Panel de Turnos{usuario?.rol ? `: ${usuario.rol}` : ''}</span>
         </div>
 
@@ -109,6 +111,7 @@ const Home = () => {
               <div className="rol">{usuario.rut}</div>
             </div>
           )}
+          <BotonTema />
           <button onClick={handleLogout} className="up-logout">
             <i className="bi bi-box-arrow-right"></i>
             Cerrar sesión

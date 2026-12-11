@@ -5,6 +5,8 @@ import './GestionDeUsuarios.css';
 import userService, { catalogoService, contratoService, nombreTipoContrato } from '../../services/userService';
 import { mensajeError } from '../../services/api';
 import SelectorCargos from './SelectorCargos';
+import BotonTema from '../../components/tema/BotonTema';
+import LogoUltraport from '../../components/tema/LogoUltraport';
 
 const RUTA_HOME = '/home';
 const ESPERA_BUSQUEDA_MS = 300;
@@ -156,7 +158,7 @@ const GestionDeUsuarios = () => {
     <div className="up-shell">
       <div className="up-topbar">
         <div className="up-brand">
-          <img src="/logo/logo-ultraport-color.svg" alt="Ultraport" className="up-logo" />
+          <LogoUltraport />
           <span className="sub">Panel de Turnos{usuario?.rol ? `: ${usuario.rol}` : ''}</span>
         </div>
 
@@ -167,6 +169,7 @@ const GestionDeUsuarios = () => {
               <div className="rol">{usuario.rut}</div>
             </div>
           )}
+          <BotonTema />
           <button onClick={handleLogout} className="up-logout">
             <i className="bi bi-box-arrow-right"></i>
             Cerrar sesión
@@ -223,7 +226,7 @@ const GestionDeUsuarios = () => {
         </div>
 
         {(error || errorCatalogos) && (
-          <div className="alert alert-danger" style={{backgroundColor: 'rgba(226, 87, 76, 0.1)', color: '#F2867D', border: '1px solid #E2574C'}}>
+          <div className="alert alert-danger up-alerta-error">
             {error || errorCatalogos}
           </div>
         )}

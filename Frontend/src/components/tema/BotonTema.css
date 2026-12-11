@@ -1,0 +1,47 @@
+/* Mismo lenguaje que .up-logout, en cuadrado para un solo ícono. */
+.up-tema {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--up-borde-control);
+  border-radius: 8px;
+  color: var(--up-texto-2);
+  font-size: 16px;
+  cursor: pointer;
+  transition: border-color .15s ease, color .15s ease, background .15s ease;
+}
+
+.up-tema:hover {
+  border-color: var(--up-acento-borde);
+  color: var(--up-acento-texto);
+  background: rgba(242, 166, 61, 0.08);
+}
+
+.up-tema:focus-visible {
+  outline: 2px solid var(--up-acento-borde);
+  outline-offset: 2px;
+}
+
+/* Login y recuperación: fijo arriba a la derecha, con la paleta del login. */
+.up-tema.up-tema-login {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 1030;
+  border-color: var(--login-borde-boton);
+  color: var(--login-texto-2);
+}
+
+.up-tema.up-tema-login:hover {
+  border-color: var(--login-acento);
+  color: var(--login-texto);
+  background: rgba(76, 176, 227, 0.12);
+}
+
+.up-tema.up-tema-login:focus-visible {
+  outline-color: var(--login-acento);
+}

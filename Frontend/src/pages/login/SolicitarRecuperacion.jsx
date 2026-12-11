@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import authService from '../../services/auth';
 import { esTimeout, MENSAJE_TIMEOUT } from '../../services/api';
 import './login.css'; 
+import BotonTema from '../../components/tema/BotonTema';
 
 function SolicitarRecuperacion() {
   const [identificador, setIdentificador] = useState('');
@@ -30,6 +31,7 @@ function SolicitarRecuperacion() {
 
   return (
     <div className="login-page-wrapper d-flex vh-100 w-100">
+      <BotonTema className="up-tema-login" />
       <div className="left-side d-none d-md-block"></div>
 
       <div className="right-side d-flex justify-content-center align-items-center flex-fill">
@@ -43,7 +45,7 @@ function SolicitarRecuperacion() {
             <div className="logo-text">ULTRAPORT</div>
           </div>
           
-          <p className="subtitle text-white text-center mb-4">
+          <p className="subtitle text-center mb-4">
             Ingrese su RUT o correo electrónico para recibir un enlace de recuperación.
           </p>
 
@@ -68,7 +70,7 @@ function SolicitarRecuperacion() {
             </button>
           </form>
 
-          <Link to="/login" className="forgot-password d-block text-white text-center mb-5">
+          <Link to="/login" className="forgot-password d-block text-center mb-5">
             Volver al inicio de sesión
           </Link>
         </div>

@@ -6,6 +6,8 @@ import userService from '../../services/userService';
 import { mensajeError } from '../../services/api';
 import '../gestionDeUsuarios/GestionDeUsuarios.css';
 import './Auditoria.css';
+import BotonTema from '../../components/tema/BotonTema';
+import LogoUltraport from '../../components/tema/LogoUltraport';
 
 const RUTA_HOME = '/home';
 const ROLES_AUDITORIA = [1, 2]; // Administrador, Encargado de Planificación
@@ -205,7 +207,7 @@ const Auditoria = () => {
     <div className="up-shell">
       <div className="up-topbar">
         <div className="up-brand">
-          <img src="/logo/logo-ultraport-color.svg" alt="Ultraport" className="up-logo" />
+          <LogoUltraport />
           <span className="sub">Panel de Turnos{usuario?.rol ? `: ${usuario.rol}` : ''}</span>
         </div>
         <div className="up-user">
@@ -213,6 +215,7 @@ const Auditoria = () => {
             <div className="name">{usuario.nombres} {usuario.apellidos}</div>
             <div className="rol">{usuario.rut}</div>
           </div>
+          <BotonTema />
           <button onClick={handleLogout} className="up-logout">
             <i className="bi bi-box-arrow-right"></i>
             Cerrar sesión
@@ -322,7 +325,7 @@ const Auditoria = () => {
         </div>
 
         {error && (
-          <div className="alert alert-danger" style={{backgroundColor: 'rgba(226, 87, 76, 0.1)', color: '#F2867D', border: '1px solid #E2574C'}}>
+          <div className="alert alert-danger up-alerta-error">
             {error}
           </div>
         )}

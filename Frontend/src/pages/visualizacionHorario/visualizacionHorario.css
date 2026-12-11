@@ -22,17 +22,17 @@
 
 .hor-input.form-control {
   width: auto;
-  background: #0A1420;
-  border: 1px solid #1E3349;
-  color: #E9EEF5;
+  background: var(--up-fondo);
+  border: 1px solid var(--up-borde-control);
+  color: var(--up-texto);
   font-size: 14px;
-  color-scheme: dark;
+  color-scheme: var(--up-color-scheme);
 }
 
 .hor-input.form-control:focus {
-  background: #0A1420;
-  color: #E9EEF5;
-  border-color: #F2A63D;
+  background: var(--up-fondo);
+  color: var(--up-texto);
+  border-color: var(--up-acento-borde);
   box-shadow: 0 0 0 2px rgba(242, 166, 61, 0.2);
 }
 
@@ -43,22 +43,22 @@
   align-items: center;
   justify-content: center;
   background: transparent;
-  border: 1px solid #1E3349;
+  border: 1px solid var(--up-borde);
   border-radius: 8px;
-  color: #C7D1DE;
+  color: var(--up-texto-2);
   cursor: pointer;
   transition: border-color .15s ease, color .15s ease;
 }
 
 .hor-icono:hover {
-  border-color: #F2A63D;
-  color: #F2A63D;
+  border-color: var(--up-acento-borde);
+  color: var(--up-acento-texto);
 }
 
 .hor-chip {
   background: transparent;
-  border: 1px solid #1E3349;
-  color: #C7D1DE;
+  border: 1px solid var(--up-borde);
+  color: var(--up-texto-2);
   padding: 6px 14px;
   border-radius: 999px;
   font-size: 12.5px;
@@ -67,8 +67,8 @@
 }
 
 .hor-chip:hover {
-  border-color: #F2A63D;
-  color: #F2A63D;
+  border-color: var(--up-acento-borde);
+  color: var(--up-acento-texto);
   background: rgba(242, 166, 61, 0.08);
 }
 
@@ -76,8 +76,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #F2A63D;
-  color: #0A1420;
+  background: var(--up-acento);
+  color: var(--up-sobre-acento);
   border: none;
   border-radius: 8px;
   padding: 9px 16px;
@@ -88,11 +88,11 @@
 }
 
 .hor-btn:hover {
-  background: #F5B85F;
+  background: var(--up-acento-suave);
 }
 
 .hor-muted {
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
   font-size: 13px;
 }
 
@@ -103,8 +103,8 @@
 }
 
 .hor-panel {
-  background: #101C2C;
-  border: 1px solid #1E3349;
+  background: var(--up-superficie);
+  border: 1px solid var(--up-borde);
   border-radius: 10px;
   padding: 18px 20px 22px;
 }
@@ -125,13 +125,13 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #F2A63D;
+  color: var(--up-acento-texto);
 }
 
 .hor-mi-turno-bloque {
   font-size: 20px;
   font-weight: 600;
-  color: #F4F7FB;
+  color: var(--up-titulo);
   margin: 6px 0 8px;
 }
 
@@ -146,7 +146,7 @@
   flex-wrap: wrap;
   gap: 8px 20px;
   font-size: 13.5px;
-  color: #C7D1DE;
+  color: var(--up-texto-2);
 }
 
 .hor-aviso {
@@ -155,7 +155,7 @@
   gap: 10px;
   background: rgba(242, 196, 109, 0.1);
   border: 1px solid rgba(242, 196, 109, 0.4);
-  color: #F2C46D;
+  color: var(--up-amarillo);
   border-radius: 8px;
   padding: 10px 14px;
   font-size: 13px;
@@ -181,34 +181,34 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  background: #0E1826;
-  border: 1px solid #1E3349;
+  background: var(--up-superficie-2);
+  border: 1px solid var(--up-borde);
   border-radius: 8px;
   padding: 10px 14px;
-  color: #C7D1DE;
+  color: var(--up-texto-2);
   text-align: left;
   cursor: pointer;
   transition: border-color .15s ease, background .15s ease;
 }
 
 .hor-tab:hover {
-  border-color: #2B4A69;
+  border-color: var(--up-borde-hover);
 }
 
 .hor-tab.activo {
-  border-color: #F2A63D;
+  border-color: var(--up-acento-borde);
   background: rgba(242, 166, 61, 0.08);
 }
 
 .hor-tab-nombre {
   font-size: 14px;
   font-weight: 600;
-  color: #E9EEF5;
+  color: var(--up-texto);
 }
 
 .hor-tab-horario {
   font-size: 12px;
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
 }
 
 .hor-tab-total {
@@ -222,12 +222,12 @@
   font-weight: 600;
   text-align: center;
   background: rgba(126, 144, 168, 0.15);
-  color: #C7D1DE;
+  color: var(--up-texto-2);
 }
 
 .hor-tab.activo .hor-tab-total {
-  background: #F2A63D;
-  color: #0A1420;
+  background: var(--up-acento);
+  color: var(--up-sobre-acento);
 }
 
 .hor-encabezado {
@@ -237,7 +237,7 @@
   align-items: flex-end;
   gap: 8px 16px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #1E3349;
+  border-bottom: 1px solid var(--up-borde);
   margin-bottom: 8px;
 }
 
@@ -246,19 +246,19 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #F4F7FB;
+  color: var(--up-titulo);
 }
 
 .hor-encabezado-sub {
   font-size: 13px;
-  color: #A9B6C6;
+  color: var(--up-texto-gris);
   margin-top: 2px;
 }
 
 .hor-encabezado-meta {
   text-align: right;
   font-size: 12px;
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
   line-height: 1.5;
 }
 
@@ -271,7 +271,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #F2A63D;
+  color: var(--up-acento-texto);
   margin: 0 0 8px;
 }
 
@@ -282,7 +282,7 @@
 .hor-faena-titulo {
   font-size: 12.5px;
   font-weight: 600;
-  color: #C7D1DE;
+  color: var(--up-texto-2);
   margin: 0 0 6px;
 }
 
@@ -290,28 +290,28 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
-  color: #E9EEF5;
+  color: var(--up-texto);
 }
 
 .hor-tabla th {
   text-align: left;
   font-size: 11.5px;
   font-weight: 600;
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 7px 10px;
-  border-bottom: 1px solid #1E3349;
+  border-bottom: 1px solid var(--up-borde);
 }
 
 .hor-tabla td {
   padding: 9px 10px;
-  border-bottom: 1px solid #16283C;
+  border-bottom: 1px solid var(--up-superficie-hover);
 }
 
 .hor-codigo {
   width: 90px;
-  color: #A9B6C6;
+  color: var(--up-texto-gris);
   font-variant-numeric: tabular-nums;
 }
 
@@ -321,7 +321,7 @@
 }
 
 .hor-fila-mia td:first-child {
-  box-shadow: inset 3px 0 0 #F2A63D;
+  box-shadow: inset 3px 0 0 var(--up-acento-borde);
 }
 
 .hor-tu {
@@ -330,14 +330,14 @@
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #F2A63D;
-  color: #0A1420;
+  background: var(--up-acento);
+  color: var(--up-sobre-acento);
 }
 
 .hor-vacio {
   text-align: center;
   padding: 36px 12px;
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
 }
 
 .hor-vacio i {
@@ -363,8 +363,8 @@
 
 .hor-modo {
   display: inline-flex;
-  background: #0E1826;
-  border: 1px solid #1E3349;
+  background: var(--up-superficie-2);
+  border: 1px solid var(--up-borde);
   border-radius: 10px;
   padding: 4px;
   gap: 4px;
@@ -380,18 +380,18 @@
   padding: 7px 16px;
   font-size: 13.5px;
   font-weight: 600;
-  color: #C7D1DE;
+  color: var(--up-texto-2);
   cursor: pointer;
   transition: background .15s ease, color .15s ease;
 }
 
 .hor-modo-opcion:hover {
-  color: #F2A63D;
+  color: var(--up-acento-texto);
 }
 
 .hor-modo-opcion.activo {
-  background: #F2A63D;
-  color: #0A1420;
+  background: var(--up-acento);
+  color: var(--up-sobre-acento);
 }
 
 .hor-contenedor-ancho {
@@ -426,30 +426,30 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  background: #101C2C;
-  border: 1px solid #1E3349;
+  background: var(--up-superficie);
+  border: 1px solid var(--up-borde);
   border-radius: 10px;
   padding: 12px;
   min-height: 150px;
 }
 
-.hor-dia-card.hoy { box-shadow: inset 0 3px 0 #F2A63D; }
+.hor-dia-card.hoy { box-shadow: inset 0 3px 0 var(--up-acento-borde); }
 
 /* Con turno: borde del color del (primer) turno; el ticket va destacado. */
 .hor-dia-card.turno { border-color: var(--turno-borde); }
 
 /* Descanso: apagado. */
 .hor-dia-card.descanso {
-  background: #0C1622;
+  background: var(--up-descanso-fondo);
   border-style: dashed;
 }
 
 /* No publicado: aviso ámbar a trazos. */
-.hor-dia-card.no_publicada { border: 1px dashed rgba(242, 196, 109, 0.5); }
+.hor-dia-card.no_publicada { border: 1px dashed var(--up-no-publicada-borde); }
 
 /* Sin horario: rayado tenue, neutro. */
 .hor-dia-card.sin_malla {
-  background: repeating-linear-gradient(135deg, #101C2C 0 8px, #0D1826 8px 16px);
+  background: repeating-linear-gradient(135deg, var(--up-superficie) 0 8px, var(--up-raya) 8px 16px);
 }
 
 .hor-dia-cabecera {
@@ -462,13 +462,13 @@
 .hor-dia-nombre {
   font-size: 13.5px;
   font-weight: 600;
-  color: #E9EEF5;
+  color: var(--up-texto);
   text-transform: capitalize;
 }
 
 .hor-dia-fecha {
   font-size: 12px;
-  color: #A9B6C6;
+  color: var(--up-texto-gris);
   font-variant-numeric: tabular-nums;
 }
 
@@ -492,13 +492,13 @@
 }
 
 .hor-dia-estado i { font-size: 1.5rem; }
-.hor-dia-estado.descanso { color: #8CCBA6; }
-.hor-dia-estado.no_publicada { color: #F2C46D; }
-.hor-dia-estado.sin_malla { color: #A9B6C6; }
+.hor-dia-estado.descanso { color: var(--up-descanso); }
+.hor-dia-estado.no_publicada { color: var(--up-amarillo); }
+.hor-dia-estado.sin_malla { color: var(--up-texto-gris); }
 
 .hor-dia-nota {
   font-size: 11.5px;
-  color: #C7D1DE;
+  color: var(--up-texto-2);
   background: rgba(126, 144, 168, 0.12);
   border-radius: 6px;
   padding: 5px 8px;
@@ -521,8 +521,8 @@
 
 .hor-matriz-scroll {
   overflow-x: auto;
-  background: #101C2C;
-  border: 1px solid #1E3349;
+  background: var(--up-superficie);
+  border: 1px solid var(--up-borde);
   border-radius: 10px;
 }
 
@@ -530,28 +530,28 @@
   border-collapse: separate;
   border-spacing: 0;
   font-size: 12.5px;
-  color: #E9EEF5;
+  color: var(--up-texto);
   min-width: 100%;
 }
 
 .hor-matriz th,
 .hor-matriz td {
-  border-right: 1px solid #16283C;
-  border-bottom: 1px solid #16283C;
+  border-right: 1px solid var(--up-superficie-hover);
+  border-bottom: 1px solid var(--up-superficie-hover);
   padding: 6px 8px;
   white-space: nowrap;
 }
 
 .hor-matriz thead th {
-  background: #0E1826;
-  color: #A9B6C6;
+  background: var(--up-superficie-2);
+  color: var(--up-texto-gris);
   font-weight: 600;
   text-align: center;
   font-size: 11.5px;
 }
 
 .hor-matriz thead th.dia {
-  color: #E9EEF5;
+  color: var(--up-texto);
   font-size: 12px;
 }
 
@@ -560,18 +560,18 @@
 }
 
 .hor-matriz thead th.hoy {
-  color: #F2A63D;
+  color: var(--up-acento-texto);
 }
 
 .hor-matriz .fija {
   position: sticky;
-  background: #101C2C;
+  background: var(--up-superficie);
   z-index: 1;
   text-align: left;
 }
 
 .hor-matriz thead .fija {
-  background: #0E1826;
+  background: var(--up-superficie-2);
   z-index: 2;
 }
 
@@ -579,14 +579,14 @@
   left: 0;
   min-width: 70px;
   max-width: 70px;
-  color: #A9B6C6;
+  color: var(--up-texto-gris);
   font-variant-numeric: tabular-nums;
 }
 
 .hor-matriz .fija.nombre {
   left: 70px;
   min-width: 190px;
-  box-shadow: 2px 0 0 #1E3349;
+  box-shadow: 2px 0 0 var(--up-borde);
 }
 
 .hor-matriz .celda {
@@ -601,16 +601,16 @@
 }
 
 .hor-matriz tr.grupo th {
-  background: #0A1420;
+  background: var(--up-fondo);
   text-align: left;
-  color: #F2A63D;
+  color: var(--up-acento-texto);
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .hor-matriz tr.grupo.sin-turnos th {
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
 }
 
 .hor-matriz-grupo {
@@ -626,23 +626,23 @@
   padding: 1px 7px;
   border-radius: 999px;
   background: rgba(126, 144, 168, 0.18);
-  color: #C7D1DE;
+  color: var(--up-texto-2);
 }
 
 .hor-matriz tr.sin-turnos td {
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
 }
 
 .hor-matriz tfoot th,
 .hor-matriz tfoot td {
-  background: #0E1826;
-  color: #C7D1DE;
+  background: var(--up-superficie-2);
+  color: var(--up-texto-2);
   font-weight: 700;
-  border-top: 2px solid #1E3349;
+  border-top: 2px solid var(--up-borde);
 }
 
 .hor-matriz .celda.total {
-  color: #E9EEF5;
+  color: var(--up-texto);
 }
 
 .hor-matriz-marca {
@@ -656,22 +656,23 @@
 
 .hor-matriz-marca.borrador {
   background: rgba(242, 196, 109, 0.15);
-  color: #F2C46D;
+  color: var(--up-amarillo);
 }
 
 .hor-matriz-marca.muted {
   background: rgba(126, 144, 168, 0.15);
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
 }
 
 /* ---------------------------------------------------------- Tickets de turno (RF-14) */
 
-/* Contraste medido sobre #101C2C: número oscuro en el círculo >= 6.8:1,
-   faena >= 11:1 y área/detalle (#A9B6C6) >= 6.3:1 sobre el fondo teñido. */
-.hor-t1 { --turno: #56C1E8; --turno-fondo: rgba(86, 193, 232, 0.14); --turno-borde: rgba(86, 193, 232, 0.5); }
-.hor-t2 { --turno: #F2A63D; --turno-fondo: rgba(242, 166, 61, 0.14); --turno-borde: rgba(242, 166, 61, 0.5); }
-.hor-t3 { --turno: #A78BFA; --turno-fondo: rgba(167, 139, 250, 0.14); --turno-borde: rgba(167, 139, 250, 0.5); }
-.hor-t-otro { --turno: #A9B6C6; --turno-fondo: rgba(169, 182, 198, 0.12); --turno-borde: rgba(169, 182, 198, 0.4); }
+/* Colores de turno en styles/tema.css. Contraste (oscuro / claro): número en el
+   círculo >= 6,8 / 5,8:1; faena >= 11 / 15:1; área y detalle >= 6,3 / 6,0:1 y
+   barra >= 5,0 / 5,3:1 sobre el fondo teñido. */
+.hor-t1 { --turno: var(--up-turno1); --turno-fondo: var(--up-turno1-fondo); --turno-borde: var(--up-turno1-borde); }
+.hor-t2 { --turno: var(--up-turno2); --turno-fondo: var(--up-turno2-fondo); --turno-borde: var(--up-turno2-borde); }
+.hor-t3 { --turno: var(--up-turno3); --turno-fondo: var(--up-turno3-fondo); --turno-borde: var(--up-turno3-borde); }
+.hor-t-otro { --turno: var(--up-turno-otro); --turno-fondo: var(--up-turno-otro-fondo); --turno-borde: var(--up-turno-otro-borde); }
 
 .hor-ticket {
   display: flex;
@@ -682,7 +683,7 @@
   border-radius: 8px;
   border-left: 4px solid var(--turno);
   background: var(--turno-fondo);
-  color: #E9EEF5;
+  color: var(--up-texto);
   text-align: left;
   white-space: normal;
 }
@@ -697,7 +698,7 @@
   justify-content: center;
   border-radius: 50%;
   background: var(--turno);
-  color: #0A1420;
+  color: var(--up-sobre-turno);
   font-size: 11px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -718,11 +719,11 @@
   overflow-wrap: anywhere;
 }
 
-.hor-ticket-area { font-size: 11.5px; color: #A9B6C6; }
+.hor-ticket-area { font-size: 11.5px; color: var(--up-texto-gris); }
 
 .hor-ticket-extra {
   font-size: 11px;
-  color: #A9B6C6;
+  color: var(--up-texto-gris);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -777,10 +778,10 @@
   gap: 8px;
   margin: 0;
   font-size: 13px;
-  color: #A9B6C6;
+  color: var(--up-texto-gris);
 }
 
-.hor-rango-error { color: #F2867D; font-size: 13px; }
+.hor-rango-error { color: var(--up-peligro-texto); font-size: 13px; }
 
 /* Filtros de la matriz */
 
@@ -795,8 +796,8 @@
 .hor-filtro-turnos { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .hor-chip.activo {
-  border-color: #F2A63D;
-  color: #F2A63D;
+  border-color: var(--up-acento-borde);
+  color: var(--up-acento-texto);
   background: rgba(242, 166, 61, 0.1);
 }
 

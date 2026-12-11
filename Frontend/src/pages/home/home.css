@@ -1,9 +1,9 @@
 .up-shell {
   min-height: 100vh;
   background:
-    radial-gradient(ellipse 900px 500px at 50% -10%, rgba(242, 166, 61, 0.08), transparent 60%),
-    #0A1420;
-  color: #E9EEF5;
+    radial-gradient(ellipse 900px 500px at 50% -10%, var(--up-fondo-brillo), transparent 60%),
+    var(--up-fondo);
+  color: var(--up-texto);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   padding: 28px 24px 60px;
 }
@@ -31,7 +31,7 @@
 
 .up-brand .sub {
   font-size: 13px;
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
   margin-top: 2px;
 }
 
@@ -49,12 +49,12 @@
 .up-user .who .name {
   font-size: 14px;
   font-weight: 600;
-  color: #E9EEF5;
+  color: var(--up-texto);
 }
 
 .up-user .who .rol {
   font-size: 12px;
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
 }
 
 .up-logout {
@@ -62,8 +62,8 @@
   align-items: center;
   gap: 8px;
   background: transparent;
-  border: 1px solid #1E3349;
-  color: #C7D1DE;
+  border: 1px solid var(--up-borde);
+  color: var(--up-texto-2);
   padding: 8px 14px;
   border-radius: 8px;
   font-size: 13px;
@@ -72,8 +72,8 @@
 }
 
 .up-logout:hover {
-  border-color: #E2574C;
-  color: #F2867D;
+  border-color: var(--up-peligro);
+  color: var(--up-peligro-texto);
   background: rgba(226, 87, 76, 0.08);
 }
 
@@ -87,12 +87,12 @@
   font-size: 26px;
   font-weight: 600;
   margin: 0 0 6px;
-  color: #F4F7FB;
+  color: var(--up-titulo);
 }
 
 .up-hero p {
   font-size: 14px;
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
   margin: 0;
 }
 
@@ -123,8 +123,8 @@
 
 .up-card {
   position: relative;
-  background: #101C2C;
-  border: 1px solid #1E3349;
+  background: var(--up-superficie);
+  border: 1px solid var(--up-borde);
   border-radius: 10px;
   padding: 26px 16px 20px;
   display: flex;
@@ -136,13 +136,13 @@
 }
 
 .up-card:hover:not(.locked) {
-  border-color: #F2A63D;
-  background: #16283C;
+  border-color: var(--up-acento-borde);
+  background: var(--up-superficie-hover);
   transform: translateY(-2px);
 }
 
 .up-card:focus-visible {
-  outline: 2px solid #F2A63D;
+  outline: 2px solid var(--up-acento-borde);
   outline-offset: 2px;
 }
 
@@ -154,7 +154,7 @@
   align-items: center;
   justify-content: center;
   background: rgba(242, 166, 61, 0.1);
-  color: #F2A63D;
+  color: var(--up-acento-texto);
   font-size: 22px;
   margin-bottom: 14px;
 }
@@ -162,13 +162,13 @@
 .up-card .titulo {
   font-size: 13.5px;
   font-weight: 600;
-  color: #E9EEF5;
+  color: var(--up-texto);
   margin-bottom: 4px;
 }
 
 .up-card .desc {
   font-size: 11.5px;
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
   line-height: 1.35;
 }
 
@@ -179,7 +179,7 @@
 
 .up-card.locked .icon {
   background: rgba(126, 144, 168, 0.1);
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
 }
 
 .up-badge {
@@ -188,9 +188,9 @@
   right: 10px;
   font-size: 9.5px;
   letter-spacing: 0.04em;
-  color: #A9B6C6;
+  color: var(--up-texto-gris);
   background: rgba(126, 144, 168, 0.12);
-  border: 1px solid #2B3D53;
+  border: 1px solid var(--up-borde-fuerte);
   padding: 3px 7px;
   border-radius: 999px;
 }
@@ -205,8 +205,8 @@
   align-items: center;
   gap: 8px;
   background: transparent;
-  border: 1px solid #1E3349;
-  color: #C7D1DE;
+  border: 1px solid var(--up-borde);
+  color: var(--up-texto-2);
   padding: 8px 14px;
   border-radius: 8px;
   font-size: 13px;
@@ -215,7 +215,7 @@
 }
 
 .up-back:hover {
-  border-color: #F2A63D;
-  color: #F2A63D;
+  border-color: var(--up-acento-borde);
+  color: var(--up-acento-texto);
   background: rgba(242, 166, 61, 0.08);
 }

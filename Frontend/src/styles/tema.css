@@ -1,0 +1,252 @@
+/*
+ * Tema claro / oscuro del sistema de turnos.
+ *
+ * El tema va en <html data-tema="oscuro|claro">; lo pone el script de index.html
+ * antes de pintar (sin parpadeo) y lo cambia BotonTema. No se usa data-bs-theme:
+ * hoy los componentes de Bootstrap se ven en su versión clara también en el modo
+ * oscuro, y activarlo los cambiaría.
+ *
+ * Oscuro = los mismos colores que tenía la interfaz. Contraste WCAG AA verificado
+ * en ambos temas (texto ≥ 4,5:1; bordes de campos ≥ 3:1).
+ */
+
+:root,
+:root[data-tema='oscuro'] {
+  /* Fondos */
+  --up-fondo: #0A1420;
+  --up-fondo-brillo: rgba(242, 166, 61, 0.08);
+  --up-superficie: #101C2C;
+  --up-superficie-hover: #16283C;
+  --up-overlay: rgba(10, 20, 32, 0.85);
+  --up-sombra: rgba(0, 0, 0, 0.5);
+  --up-sombra-suave: rgba(0, 0, 0, 0.4);
+  --up-campo-fondo: rgba(10, 20, 32, 0.5);
+  --up-tabla-cabecera: rgba(10, 20, 32, 0.4);
+  --up-fila-hover: rgba(30, 51, 73, 0.3);
+  --up-superficie-2: #0E1826;
+  --up-superficie-menu: #0F1D2C;
+  --up-faena-fondo: rgba(14, 24, 38, 0.4);
+  --up-sombra-panel: rgba(0, 0, 0, 0.45);
+
+  /* Bordes: decorativo (tarjetas, separadores) y de campos (≥ 3:1) */
+  --up-borde: #1E3349;
+  --up-borde-fuerte: #2B3D53;
+  --up-borde-hover: #2B4A69;
+  --up-borde-control: #5A7694;
+  /* Campos blancos de Bootstrap: en oscuro, el borde de siempre */
+  --up-borde-campo-bs: #DEE2E6;
+
+  /* Texto, de mayor a menor énfasis */
+  --up-texto-max: #FFFFFF;
+  --up-titulo: #F4F7FB;
+  --up-texto: #E9EEF5;
+  --up-texto-2: #C7D1DE;
+  --up-texto-gris: #A9B6C6;
+  --up-texto-suave: #A0B2C6;
+  --up-texto-tenue: #7E90A8;
+  --up-texto-deshabilitado: #5C6F87;
+  --up-cal-pasado: #7E90A8;
+  /* Día pasado sobre relleno publicada/borrador: ≥ 4,5:1 (antes 4,2 y 4,1) */
+  --up-cal-pasado-estado: #8A9BB2;
+
+  /* Acento naranja: relleno/borde y uso como texto */
+  --up-acento: #F2A63D;
+  --up-acento-texto: #F2A63D;
+  --up-acento-hover: #F3B55C;
+  --up-sobre-acento: #0A1420;
+  /* Bordes y contornos en naranja (≥ 3:1 sobre el panel) */
+  --up-acento-borde: #F2A63D;
+  --up-acento-suave: #F5B85F;
+  --up-acento-borde-suave: #6B4A1F;
+  --up-acento-borde-medio: #8A5A1F;
+
+  /* Estados */
+  --up-peligro: #E2574C;
+  --up-peligro-texto: #F2867D;
+  /* Relleno de botón con texto blanco: ≥ 4,5:1 (antes #E2574C, 3,7:1) */
+  --up-peligro-relleno: #C4382D;
+  --up-peligro-relleno-hover: #A52A21;
+  --up-peligro-borde-suave: #6B2F2A;
+  --up-sobre-peligro: #FFFFFF;
+  --up-exito: #6FD39B;
+  --up-exito-hover: #5CC489;
+  --up-exito-texto: #6FD39B;
+  --up-activo: #2ECC71;
+  --up-info: #3D8BF2;
+  --up-info-texto: #8DB9F7;
+
+  /* Colores de turno (1° celeste, 2° ámbar, 3° violeta) y de las mallas */
+  --up-turno1: #56C1E8;
+  --up-turno2: #F2A63D;
+  --up-turno3: #A78BFA;
+  --up-turno-otro: #A9B6C6;
+  /* Tickets: el color del turno es barra, círculo y texto; el número va encima */
+  --up-sobre-turno: #0A1420;
+  --up-turno1-fondo: rgba(86, 193, 232, 0.14);
+  --up-turno1-borde: rgba(86, 193, 232, 0.5);
+  --up-turno2-fondo: rgba(242, 166, 61, 0.14);
+  --up-turno2-borde: rgba(242, 166, 61, 0.5);
+  --up-turno3-fondo: rgba(167, 139, 250, 0.14);
+  --up-turno3-borde: rgba(167, 139, 250, 0.5);
+  --up-turno-otro-fondo: rgba(169, 182, 198, 0.12);
+  --up-turno-otro-borde: rgba(169, 182, 198, 0.4);
+  /* Estados del día del trabajador */
+  --up-descanso: #8CCBA6;
+  --up-descanso-fondo: #0C1622;
+  --up-raya: #0D1826;
+  --up-no-publicada-borde: rgba(242, 196, 109, 0.5);
+  --up-verde: #6FCF97;
+  --up-amarillo: #F2C46D;
+  --up-celeste: #56C1E8;
+  /* Estados de malla: verde publicada, amarillo borrador; marcas de aviso */
+  --up-verde-fondo: rgba(111, 207, 151, 0.16);
+  --up-verde-borde: #2F6B4A;
+  --up-borrador: #F2C94C;
+  --up-borrador-fondo: rgba(242, 201, 76, 0.16);
+  --up-borrador-borde: #7A6421;
+  --up-marca-pendiente: #F2A63D;
+  --up-aviso-texto: #F2C27D;
+  --up-enlace-aviso: #F5B85F;
+  --up-enlace-aviso-hover: #FFD08A;
+
+  /* Controles nativos (calendario de <input type="date">) */
+  --up-color-scheme: dark;
+
+  /* Login y recuperación de contraseña: paleta propia (azul marino y celeste).
+     Los campos son de Bootstrap y siguen blancos en ambos temas. */
+  --login-fondo: #1A365D;
+  --login-texto: #FFFFFF;
+  --login-texto-2: #FFFFFF;
+  --login-enlace: #FFFFFF;
+  --login-enlace-hover: #FFFFFF;
+  --login-acento: #4CB0E3;
+  --login-acento-hover: #3A90BE;
+  /* Texto del botón: oscuro, ≥ 4,5:1 (antes blanco, 2,4:1) */
+  --login-sobre-acento: #0A1420;
+  --login-borde-campo: #DEE2E6;
+  --login-borde-boton: #A9B6C6;
+
+  /* Ojo de CampoPassword: el campo es blanco en ambos temas, mismo valor
+     (el tema claro no lo redefine). Ícono 4,7:1 y hover 15,4:1. */
+  --up-icono-campo: #6C757D;
+  --up-icono-campo-hover: #212529;
+}
+
+:root[data-tema='claro'] {
+  --up-fondo: #F4F7FB;
+  --up-fondo-brillo: rgba(242, 166, 61, 0.10);
+  --up-superficie: #FFFFFF;
+  --up-superficie-hover: #EAEFF5;
+  --up-overlay: rgba(15, 28, 44, 0.45);
+  --up-sombra: rgba(15, 28, 44, 0.15);
+  --up-sombra-suave: rgba(15, 28, 44, 0.12);
+  --up-campo-fondo: #F4F7FB;
+  --up-tabla-cabecera: rgba(15, 28, 44, 0.04);
+  --up-fila-hover: rgba(15, 28, 44, 0.05);
+  --up-superficie-2: #F7F9FC;
+  --up-superficie-menu: #FFFFFF;
+  --up-faena-fondo: rgba(15, 28, 44, 0.02);
+  --up-sombra-panel: rgba(15, 28, 44, 0.15);
+
+  --up-borde: #D6DEE8;
+  --up-borde-fuerte: #C2CDD9;
+  --up-borde-hover: #A9B8C9;
+  --up-borde-control: #75879C;
+  --up-borde-campo-bs: #75879C;
+
+  --up-texto-max: #0A1420;
+  --up-titulo: #0A1420;
+  --up-texto: #0F1C2C;
+  --up-texto-2: #2B3D53;
+  --up-texto-gris: #4A5C72;
+  --up-texto-suave: #4A5C72;
+  --up-texto-tenue: #5C6F87;
+  --up-texto-deshabilitado: #9AA8B8;
+  /* Número de día pasado: ≥ 4,5:1 también sobre el relleno de publicada/borrador */
+  --up-cal-pasado: #4A5C72;
+  --up-cal-pasado-estado: #4A5C72;
+
+  --up-acento: #F2A63D;
+  --up-acento-texto: #9A5300;
+  --up-acento-hover: #F3B55C;
+  --up-sobre-acento: #0F1C2C;
+  --up-acento-borde: #C77A12;
+  --up-acento-suave: #F5B85F;
+  --up-acento-borde-suave: #E2B877;
+  --up-acento-borde-medio: #D39A4A;
+
+  --up-peligro: #B3261E;
+  --up-peligro-texto: #B3261E;
+  --up-peligro-relleno: #B3261E;
+  --up-peligro-relleno-hover: #8F1E18;
+  --up-peligro-borde-suave: #E5A39D;
+  --up-sobre-peligro: #FFFFFF;
+  --up-exito: #6FD39B;
+  --up-exito-hover: #5CC489;
+  --up-exito-texto: #1E7A46;
+  --up-activo: #1E7A46;
+  --up-info: #3D8BF2;
+  --up-info-texto: #1D5AAE;
+
+  --up-turno1: #0B6A93;
+  --up-turno2: #9A5300;
+  --up-turno3: #6A3FC8;
+  --up-turno-otro: #4A5C72;
+  /* Número blanco sobre el tono oscuro del turno (5,8 a 6,9:1). Los fondos de
+     ticket son los mismos tintes claros; bordes al 70 % para ≥ 3:1. */
+  --up-sobre-turno: #FFFFFF;
+  --up-turno1-fondo: rgba(86, 193, 232, 0.14);
+  --up-turno1-borde: rgba(11, 106, 147, 0.7);
+  --up-turno2-fondo: rgba(242, 166, 61, 0.14);
+  --up-turno2-borde: rgba(154, 83, 0, 0.7);
+  --up-turno3-fondo: rgba(167, 139, 250, 0.14);
+  --up-turno3-borde: rgba(106, 63, 200, 0.7);
+  --up-turno-otro-fondo: rgba(169, 182, 198, 0.12);
+  --up-turno-otro-borde: rgba(74, 92, 114, 0.7);
+  --up-descanso: #1A6B3E;
+  --up-descanso-fondo: #F1F4F8;
+  --up-raya: #EEF2F7;
+  --up-no-publicada-borde: #A88418;
+  --up-verde: #1A6B3E;
+  --up-amarillo: #7F5A00;
+  --up-celeste: #0B6A93;
+  --up-verde-fondo: rgba(30, 122, 70, 0.12);
+  --up-verde-borde: #3F8F63;
+  --up-borrador: #7A5600;
+  --up-borrador-fondo: rgba(242, 201, 76, 0.30);
+  --up-borrador-borde: #A88418;
+  --up-marca-pendiente: #B86E00;
+  --up-aviso-texto: #7A4A00;
+  --up-enlace-aviso: #8A4B00;
+  --up-enlace-aviso-hover: #6E3B00;
+
+  --up-color-scheme: light;
+
+  --login-fondo: #F4F7FB;
+  --login-texto: #1A365D;
+  --login-texto-2: #2B3D53;
+  --login-enlace: #0B6A93;
+  --login-enlace-hover: #084E6C;
+  --login-acento: #4CB0E3;
+  --login-acento-hover: #3A90BE;
+  --login-sobre-acento: #0A1420;
+  --login-borde-campo: #75879C;
+  --login-borde-boton: #75879C;
+}
+
+/* text-light de Bootstrap (casi blanco, con !important) en las páginas internas:
+   en el tema claro pasa al color de título. En el oscuro no cambia. */
+:root[data-tema='claro'] .up-shell .text-light {
+  color: var(--up-titulo) !important;
+}
+
+/* text-warning de Bootstrap (#FFC107) no se ve sobre blanco: en claro, naranja oscuro. */
+:root[data-tema='claro'] .up-shell .text-warning {
+  color: var(--up-acento-texto) !important;
+}
+
+/* text-muted de Bootstrap es gris oscuro (1,1:1 sobre el fondo oscuro): en las
+   páginas internas usa el gris tenue del tema en ambos (5,3 / 5,2:1). */
+.up-shell .text-muted {
+  color: var(--up-texto-tenue) !important;
+}

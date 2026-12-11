@@ -5,7 +5,17 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ultraport</title>
-
+    <script>
+      // Tema antes de pintar, para que no parpadee. Misma lógica que src/components/tema/tema.js.
+      (function () {
+        var tema = null;
+        try { tema = localStorage.getItem('tema'); } catch (e) { /* almacenamiento bloqueado */ }
+        if (tema !== 'claro' && tema !== 'oscuro') {
+          tema = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'oscuro';
+        }
+        document.documentElement.setAttribute('data-tema', tema);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

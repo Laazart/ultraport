@@ -2,7 +2,7 @@
 .up-confirm-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(10, 20, 32, 0.85);
+  background: var(--up-overlay);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -11,14 +11,14 @@
 }
 
 .up-confirm {
-  background: #101C2C;
-  border: 1px solid #1E3349;
+  background: var(--up-superficie);
+  border: 1px solid var(--up-borde);
   border-radius: 12px;
   padding: 28px 30px;
   max-width: 420px;
   width: 90%;
   text-align: center;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 10px 30px var(--up-sombra);
   animation: upConfirmIn 0.25s ease;
 }
 
@@ -30,20 +30,20 @@
 .up-confirm-icono {
   font-size: 40px;
   margin-bottom: 12px;
-  color: #F2A63D;
+  color: var(--up-acento-texto);
 }
-.up-confirm-icono.aprobar { color: #6FD39B; }
-.up-confirm-icono.rechazar { color: #F2867D; }
+.up-confirm-icono.aprobar { color: var(--up-exito-texto); }
+.up-confirm-icono.rechazar { color: var(--up-peligro-texto); }
 
 .up-confirm-titulo {
-  color: #F4F7FB;
+  color: var(--up-titulo);
   font-size: 18px;
   font-weight: 600;
   margin: 0 0 8px;
 }
 
 .up-confirm-mensaje {
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
   font-size: 14px;
   margin: 0;
 }
@@ -71,25 +71,25 @@
 
 .up-confirm-btn.cancelar {
   background: transparent;
-  border: 1px solid #1E3349;
-  color: #C7D1DE;
+  border: 1px solid var(--up-borde);
+  color: var(--up-texto-2);
 }
 .up-confirm-btn.cancelar:hover:not(:disabled) {
   background: rgba(126, 144, 168, 0.1);
-  color: #FFF;
+  color: var(--up-texto-max);
 }
 
 .up-confirm-btn.confirmar {
   border: none;
-  color: #0A1420;
-  background: #F2A63D;
+  color: var(--up-sobre-acento);
+  background: var(--up-acento);
 }
-.up-confirm-btn.confirmar.aprobar { background: #6FD39B; }
-.up-confirm-btn.confirmar.aprobar:hover:not(:disabled) { background: #5cc489; }
-.up-confirm-btn.confirmar.rechazar { background: #E2574C; color: #FFF; }
-.up-confirm-btn.confirmar.rechazar:hover:not(:disabled) { background: #d0453a; }
+.up-confirm-btn.confirmar.aprobar { background: var(--up-exito); }
+.up-confirm-btn.confirmar.aprobar:hover:not(:disabled) { background: var(--up-exito-hover); }
+.up-confirm-btn.confirmar.rechazar { background: var(--up-peligro-relleno); color: var(--up-sobre-peligro); }
+.up-confirm-btn.confirmar.rechazar:hover:not(:disabled) { background: var(--up-peligro-relleno-hover); }
 
 .up-confirm-btn:focus-visible {
-  outline: 2px solid #F2A63D;
+  outline: 2px solid var(--up-acento-borde);
   outline-offset: 2px;
 }

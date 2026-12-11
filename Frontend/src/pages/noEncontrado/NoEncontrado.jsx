@@ -1,13 +1,18 @@
 import '../home/home.css'
 import { Link } from 'react-router-dom'
+import BotonTema from '../../components/tema/BotonTema'
+import LogoUltraport from '../../components/tema/LogoUltraport'
 
 export default function NoEncontrado() {
   return (
     <div className="up-shell">
       <div className="up-topbar">
         <div className="up-brand">
-          <img src="/logo/logo-ultraport-color.svg" alt="Ultraport" className="up-logo" />
+          <LogoUltraport />
           <span className="sub">Panel de Turnos</span>
+        </div>
+        <div className="up-user">
+          <BotonTema />
         </div>
       </div>
 

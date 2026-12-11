@@ -1,4 +1,4 @@
-/* Calendario reutilizable (RF-14). Tema oscuro del panel de turnos. */
+/* Calendario reutilizable (RF-14). Colores del tema en styles/tema.css. */
 
 .cal-barra {
   display: flex;
@@ -19,7 +19,7 @@
   min-width: 150px;
   text-align: center;
   font-weight: 600;
-  color: #E9EEF5;
+  color: var(--up-texto);
 }
 
 .cal-icono {
@@ -29,25 +29,25 @@
   align-items: center;
   justify-content: center;
   background: transparent;
-  border: 1px solid #1E3349;
+  border: 1px solid var(--up-borde);
   border-radius: 8px;
-  color: #C7D1DE;
+  color: var(--up-texto-2);
   cursor: pointer;
 }
 
-.cal-icono:hover { border-color: #56C1E8; color: #56C1E8; }
+.cal-icono:hover { border-color: var(--up-celeste); color: var(--up-celeste); }
 
 .cal-hoy {
   background: transparent;
-  border: 1px solid #1E3349;
-  color: #C7D1DE;
+  border: 1px solid var(--up-borde);
+  color: var(--up-texto-2);
   padding: 5px 14px;
   border-radius: 999px;
   font-size: 12.5px;
   cursor: pointer;
 }
 
-.cal-hoy:hover:not(:disabled) { border-color: #56C1E8; color: #56C1E8; }
+.cal-hoy:hover:not(:disabled) { border-color: var(--up-celeste); color: var(--up-celeste); }
 .cal-hoy:disabled { opacity: 0.4; cursor: default; }
 
 .cal-extra {
@@ -77,7 +77,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #7E90A8;
+  color: var(--up-texto-tenue);
   text-align: center;
   padding: 2px 0;
 }
@@ -90,10 +90,10 @@
   min-height: 74px;
   min-width: 0;
   padding: 6px 7px;
-  background: #0A1420;
-  border: 1px solid #1E3349;
+  background: var(--up-fondo);
+  border: 1px solid var(--up-borde);
   border-radius: 8px;
-  color: #E9EEF5;
+  color: var(--up-texto);
   font: inherit;
   font-size: 12px;
   text-align: left;
@@ -102,11 +102,11 @@
 .cal-vista-semana .cal-dia { min-height: 150px; }
 
 .cal-dia.clicable { cursor: pointer; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
-.cal-dia.clicable:hover { border-color: #56C1E8; }
-.cal-dia.clicable:focus-visible { outline: 2px solid #56C1E8; outline-offset: 1px; }
+.cal-dia.clicable:hover { border-color: var(--up-celeste); }
+.cal-dia.clicable:focus-visible { outline: 2px solid var(--up-celeste); outline-offset: 1px; }
 
 .cal-dia.fuera-mes { opacity: 0.4; }
-.cal-dia.pasado .cal-num { color: #7E90A8; }
+.cal-dia.pasado .cal-num { color: var(--up-cal-pasado); }
 
 .cal-num {
   display: flex;
@@ -116,8 +116,8 @@
   font-size: 13px;
 }
 
-.cal-dia.hoy { box-shadow: 0 0 0 1px #56C1E8 inset; }
-.cal-dia.hoy .cal-num { color: #56C1E8; }
+.cal-dia.hoy { box-shadow: 0 0 0 1px var(--up-celeste) inset; }
+.cal-dia.hoy .cal-num { color: var(--up-celeste); }
 
 .cal-hoy-tag {
   font-size: 10px;
@@ -126,7 +126,7 @@
   padding: 0 6px;
   border-radius: 999px;
   background: rgba(86, 193, 232, 0.15);
-  color: #56C1E8;
+  color: var(--up-celeste);
 }
 
 .cal-leyenda {
@@ -137,7 +137,7 @@
   margin: 12px 0 0;
   padding: 0;
   font-size: 12px;
-  color: #A9B6C6;
+  color: var(--up-texto-gris);
 }
 
 .cal-leyenda li { display: inline-flex; align-items: center; gap: 6px; }
@@ -146,8 +146,8 @@
   width: 14px;
   height: 14px;
   border-radius: 4px;
-  border: 1px solid #1E3349;
-  background: #0A1420;
+  border: 1px solid var(--up-borde);
+  background: var(--up-fondo);
 }
 
 @media (max-width: 640px) {
