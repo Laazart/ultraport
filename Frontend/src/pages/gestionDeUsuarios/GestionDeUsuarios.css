@@ -393,7 +393,8 @@
   font-size: 40px;
 }
 
-.up-puesto-badge {
+/* .badge de Bootstrap se carga después y pone el texto blanco: hace falta .badge. */
+.badge.up-puesto-badge {
   background-color: rgba(61, 139, 242, 0.15);
   color: var(--up-info-texto);
   font-size: 13px;

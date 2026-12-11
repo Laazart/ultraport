@@ -8,6 +8,7 @@ import '../home/home.css';
 import '../mallaDeTurnos/gestionMalla.css';
 import './ReportesYExportacion.css';
 import BotonTema from '../../components/tema/BotonTema';
+import LogoUltraport from '../../components/tema/LogoUltraport';
 
 const RUTA_HOME = '/home';
 // Mismos roles que muestran el módulo en Home.
@@ -39,7 +40,7 @@ const ReportesYExportacion = () => {
     <div className="up-shell">
       <div className="up-topbar">
         <div className="up-brand">
-          <img src="/logo/logo-ultraport-color.svg" alt="Ultraport" className="up-logo" />
+          <LogoUltraport />
           <span className="sub">Panel de Turnos<TextoRol /></span>
         </div>
         <div className="up-user">

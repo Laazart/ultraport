@@ -5,6 +5,7 @@ import TextoRol from '../../components/TextoRol';
 import { esTimeout, MENSAJE_TIMEOUT } from '../../services/api';
 import './GestionDeUsuarios.css';
 import BotonTema from '../../components/tema/BotonTema';
+import LogoUltraport from '../../components/tema/LogoUltraport';
 
 // "2026-11-20" -> "20-11-2026" sin pasar por Date (evita el desfase de zona horaria).
 const formatoFecha = (iso) => (iso ? iso.split('-').reverse().join('-') : 'Sin vencimiento');
@@ -55,7 +56,7 @@ const obtenerNombreRol = (idRol) => {
     <div className="up-shell">
       <div className="up-topbar">
         <div className="up-brand">
-          <img src="/logo/logo-ultraport-color.svg" alt="Ultraport" className="up-logo" />
+          <LogoUltraport />
           <span className="sub">Panel de Turnos<TextoRol /></span>
         </div>
         <div className="up-user">

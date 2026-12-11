@@ -4,6 +4,7 @@ import authService from '../../services/auth';
 import TextoRol from '../../components/TextoRol';
 import '../home/home.css';
 import BotonTema from '../../components/tema/BotonTema';
+import LogoUltraport from '../../components/tema/LogoUltraport';
 
 const RUTA_HOME = '/home';
 
@@ -33,7 +34,7 @@ const MallaDeTurnos = () => {
     <div className="up-shell">
       <div className="up-topbar">
         <div className="up-brand">
-          <img src="/logo/logo-ultraport-color.svg" alt="Ultraport" className="up-logo" />
+          <LogoUltraport />
           <span className="sub">Panel de Turnos<TextoRol /></span>
         </div>
 

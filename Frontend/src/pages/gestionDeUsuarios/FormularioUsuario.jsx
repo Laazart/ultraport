@@ -9,6 +9,7 @@ import { esTimeout, MENSAJE_TIMEOUT } from '../../services/api';
 import './GestionDeUsuarios.css';
 import { validarRut } from '../../services/tools'
 import BotonTema from '../../components/tema/BotonTema'
+import LogoUltraport from '../../components/tema/LogoUltraport'
 
 // Claves locales para las filas de licencias y máquinas (no son ids de BD).
 let ultimaClave = 0;
@@ -383,7 +384,7 @@ const FormularioUsuario = () => {
     <div className="up-shell">
       <div className="up-topbar">
         <div className="up-brand">
-          <img src="/logo/logo-ultraport-color.svg" alt="Ultraport" className="up-logo" />
+          <LogoUltraport />
           <span className="sub">Panel de Turnos<TextoRol /></span>
         </div>
         <div className="up-user">

@@ -7,6 +7,7 @@ import { mensajeError } from '../../services/api';
 import '../gestionDeUsuarios/GestionDeUsuarios.css';
 import './Auditoria.css';
 import BotonTema from '../../components/tema/BotonTema';
+import LogoUltraport from '../../components/tema/LogoUltraport';
 
 const RUTA_HOME = '/home';
 const ROLES_AUDITORIA = [1, 2]; // Administrador, Encargado de Planificación
@@ -206,7 +207,7 @@ const Auditoria = () => {
     <div className="up-shell">
       <div className="up-topbar">
         <div className="up-brand">
-          <img src="/logo/logo-ultraport-color.svg" alt="Ultraport" className="up-logo" />
+          <LogoUltraport />
           <span className="sub">Panel de Turnos{usuario?.rol ? `: ${usuario.rol}` : ''}</span>
         </div>
         <div className="up-user">

@@ -14,6 +14,7 @@ import { diaSemana, formatearFecha, hoyISO } from '../../utils/fechas';
 import '../home/home.css';
 import './gestionMalla.css';
 import BotonTema from '../../components/tema/BotonTema';
+import LogoUltraport from '../../components/tema/LogoUltraport';
 
 const RUTA_HOME = '/home';
 const RUTA_AVISOS = '/notificaciones';
@@ -714,7 +715,7 @@ const GestionMalla = () => {
     <div className="up-shell">
       <div className="up-topbar">
         <div className="up-brand">
-          <img src="/logo/logo-ultraport-color.svg" alt="Ultraport" className="up-logo" />
+          <LogoUltraport />
           <span className="sub">Panel de Turnos<TextoRol /></span>
         </div>
         <div className="up-user">

@@ -6,6 +6,7 @@ import userService, { catalogoService, contratoService, nombreTipoContrato } fro
 import { mensajeError } from '../../services/api';
 import SelectorCargos from './SelectorCargos';
 import BotonTema from '../../components/tema/BotonTema';
+import LogoUltraport from '../../components/tema/LogoUltraport';
 
 const RUTA_HOME = '/home';
 const ESPERA_BUSQUEDA_MS = 300;
@@ -157,7 +158,7 @@ const GestionDeUsuarios = () => {
     <div className="up-shell">
       <div className="up-topbar">
         <div className="up-brand">
-          <img src="/logo/logo-ultraport-color.svg" alt="Ultraport" className="up-logo" />
+          <LogoUltraport />
           <span className="sub">Panel de Turnos{usuario?.rol ? `: ${usuario.rol}` : ''}</span>
         </div>
 
