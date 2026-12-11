@@ -13,6 +13,7 @@ import { diasVisibles } from '../../components/calendario/periodo';
 import { diaSemana, formatearFecha, hoyISO } from '../../utils/fechas';
 import '../home/home.css';
 import './gestionMalla.css';
+import BotonTema from '../../components/tema/BotonTema';
 
 const RUTA_HOME = '/home';
 const RUTA_AVISOS = '/notificaciones';
@@ -723,6 +724,7 @@ const GestionMalla = () => {
               <div className="rol">{usuario.rut}</div>
             </div>
           )}
+          <BotonTema />
           <button onClick={handleLogout} className="up-logout">
             <i className="bi bi-box-arrow-right"></i>
             Cerrar sesión

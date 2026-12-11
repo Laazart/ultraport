@@ -1,0 +1,101 @@
+/*
+ * Tema claro / oscuro del sistema de turnos.
+ *
+ * El tema va en <html data-tema="oscuro|claro">; lo pone el script de index.html
+ * antes de pintar (sin parpadeo) y lo cambia BotonTema. No se usa data-bs-theme:
+ * hoy los componentes de Bootstrap se ven en su versión clara también en el modo
+ * oscuro, y activarlo los cambiaría.
+ *
+ * Oscuro = los mismos colores que tenía la interfaz. Contraste WCAG AA verificado
+ * en ambos temas (texto ≥ 4,5:1; bordes de campos ≥ 3:1).
+ */
+
+:root,
+:root[data-tema='oscuro'] {
+  /* Fondos */
+  --up-fondo: #0A1420;
+  --up-fondo-brillo: rgba(242, 166, 61, 0.08);
+  --up-superficie: #101C2C;
+  --up-superficie-hover: #16283C;
+  --up-overlay: rgba(10, 20, 32, 0.85);
+  --up-sombra: rgba(0, 0, 0, 0.5);
+
+  /* Bordes: decorativo (tarjetas, separadores) y de campos (≥ 3:1) */
+  --up-borde: #1E3349;
+  --up-borde-fuerte: #2B3D53;
+  --up-borde-control: #5A7694;
+
+  /* Texto, de mayor a menor énfasis */
+  --up-texto-max: #FFFFFF;
+  --up-titulo: #F4F7FB;
+  --up-texto: #E9EEF5;
+  --up-texto-2: #C7D1DE;
+  --up-texto-gris: #A9B6C6;
+  --up-texto-suave: #A0B2C6;
+  --up-texto-tenue: #7E90A8;
+
+  /* Acento naranja: relleno/borde y uso como texto */
+  --up-acento: #F2A63D;
+  --up-acento-texto: #F2A63D;
+  --up-sobre-acento: #0A1420;
+
+  /* Estados */
+  --up-peligro: #E2574C;
+  --up-peligro-hover: #D0453A;
+  --up-peligro-texto: #F2867D;
+  --up-sobre-peligro: #FFFFFF;
+  --up-exito: #6FD39B;
+  --up-exito-hover: #5CC489;
+  --up-exito-texto: #6FD39B;
+
+  /* Colores de turno (1° celeste, 2° ámbar, 3° violeta) y de las mallas */
+  --up-turno1: #56C1E8;
+  --up-turno2: #F2A63D;
+  --up-turno3: #A78BFA;
+  --up-verde: #6FCF97;
+  --up-amarillo: #F2C46D;
+
+  /* Controles nativos (calendario de <input type="date">) */
+  --up-color-scheme: dark;
+}
+
+:root[data-tema='claro'] {
+  --up-fondo: #F4F7FB;
+  --up-fondo-brillo: rgba(242, 166, 61, 0.10);
+  --up-superficie: #FFFFFF;
+  --up-superficie-hover: #EAEFF5;
+  --up-overlay: rgba(15, 28, 44, 0.45);
+  --up-sombra: rgba(15, 28, 44, 0.15);
+
+  --up-borde: #D6DEE8;
+  --up-borde-fuerte: #C2CDD9;
+  --up-borde-control: #75879C;
+
+  --up-texto-max: #0A1420;
+  --up-titulo: #0A1420;
+  --up-texto: #0F1C2C;
+  --up-texto-2: #2B3D53;
+  --up-texto-gris: #4A5C72;
+  --up-texto-suave: #4A5C72;
+  --up-texto-tenue: #5C6F87;
+
+  --up-acento: #F2A63D;
+  --up-acento-texto: #9A5300;
+  --up-sobre-acento: #0F1C2C;
+
+  --up-peligro: #B3261E;
+  --up-peligro-hover: #8F1E18;
+  --up-peligro-texto: #B3261E;
+  --up-sobre-peligro: #FFFFFF;
+  --up-exito: #6FD39B;
+  --up-exito-hover: #5CC489;
+  --up-exito-texto: #1E7A46;
+
+  --up-turno1: #0B6A93;
+  --up-turno2: #9A5300;
+  --up-turno3: #6A3FC8;
+  --up-verde: #1E7A46;
+  --up-amarillo: #7F5A00;
+
+  --up-color-scheme: light;
+}

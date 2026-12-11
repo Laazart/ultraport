@@ -1,5 +1,6 @@
 import '../home/home.css'
 import { Link } from 'react-router-dom'
+import BotonTema from '../../components/tema/BotonTema'
 
 export default function NoEncontrado() {
   return (
@@ -8,6 +9,9 @@ export default function NoEncontrado() {
         <div className="up-brand">
           <img src="/logo/logo-ultraport-color.svg" alt="Ultraport" className="up-logo" />
           <span className="sub">Panel de Turnos</span>
+        </div>
+        <div className="up-user">
+          <BotonTema />
         </div>
       </div>
 

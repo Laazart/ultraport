@@ -6,6 +6,7 @@ import userService from '../../services/userService';
 import { mensajeError } from '../../services/api';
 import '../gestionDeUsuarios/GestionDeUsuarios.css';
 import './Auditoria.css';
+import BotonTema from '../../components/tema/BotonTema';
 
 const RUTA_HOME = '/home';
 const ROLES_AUDITORIA = [1, 2]; // Administrador, Encargado de Planificación
@@ -213,6 +214,7 @@ const Auditoria = () => {
             <div className="name">{usuario.nombres} {usuario.apellidos}</div>
             <div className="rol">{usuario.rut}</div>
           </div>
+          <BotonTema />
           <button onClick={handleLogout} className="up-logout">
             <i className="bi bi-box-arrow-right"></i>
             Cerrar sesión

@@ -11,6 +11,7 @@ import PanelReporteInasistencias from '../../components/reporteInasistencias/Pan
 import { rangoDeFila, ultimoDiaDelMesISO } from '../../components/reporteInasistencias/formato';
 import '../home/home.css';
 import './notificarInasistencia.css';
+import BotonTema from '../../components/tema/BotonTema';
 
 const RUTA_HOME = '/home';
 const ROLES = { ADMINISTRADOR: 1, PLANIFICADOR: 2, TRABAJADOR: 3 };
@@ -477,6 +478,7 @@ const NotificarInasistencia = () => {
               <div className="rol">{usuario.rut}</div>
             </div>
           )}
+          <BotonTema />
           <button onClick={handleLogout} className="up-logout">
             <i className="bi bi-box-arrow-right"></i>
             Cerrar sesión

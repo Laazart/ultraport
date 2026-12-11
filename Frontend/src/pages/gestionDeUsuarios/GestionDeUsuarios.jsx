@@ -5,6 +5,7 @@ import './GestionDeUsuarios.css';
 import userService, { catalogoService, contratoService, nombreTipoContrato } from '../../services/userService';
 import { mensajeError } from '../../services/api';
 import SelectorCargos from './SelectorCargos';
+import BotonTema from '../../components/tema/BotonTema';
 
 const RUTA_HOME = '/home';
 const ESPERA_BUSQUEDA_MS = 300;
@@ -167,6 +168,7 @@ const GestionDeUsuarios = () => {
               <div className="rol">{usuario.rut}</div>
             </div>
           )}
+          <BotonTema />
           <button onClick={handleLogout} className="up-logout">
             <i className="bi bi-box-arrow-right"></i>
             Cerrar sesión

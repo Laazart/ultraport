@@ -9,6 +9,7 @@ import VistaPeriodo from './VistaPeriodo';
 import { diaSemana, formatearFecha, hoyISO, rangoHorario, sumarDias } from '../../utils/fechas';
 import '../home/home.css';
 import './visualizacionHorario.css';
+import BotonTema from '../../components/tema/BotonTema';
 
 const RUTA_HOME = '/home';
 const RUTA_GESTION = '/malla/gestion';
@@ -319,6 +320,7 @@ const VisualizacionHorario = () => {
               <div className="rol">{usuario.rut}</div>
             </div>
           )}
+          <BotonTema />
           <button onClick={handleLogout} className="up-logout">
             <i className="bi bi-box-arrow-right"></i>
             Cerrar sesión

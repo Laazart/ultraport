@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import authService from '../../services/auth';
 import './home.css';
+import BotonTema from '../../components/tema/BotonTema';
 
 const ROLES = {
   ADMINISTRADOR: 1,
@@ -109,6 +110,7 @@ const Home = () => {
               <div className="rol">{usuario.rut}</div>
             </div>
           )}
+          <BotonTema />
           <button onClick={handleLogout} className="up-logout">
             <i className="bi bi-box-arrow-right"></i>
             Cerrar sesión

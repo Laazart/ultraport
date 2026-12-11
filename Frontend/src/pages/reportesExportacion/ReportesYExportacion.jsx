@@ -7,6 +7,7 @@ import PanelReporteMalla from '../../components/reporteMalla/PanelReporteMalla';
 import '../home/home.css';
 import '../mallaDeTurnos/gestionMalla.css';
 import './ReportesYExportacion.css';
+import BotonTema from '../../components/tema/BotonTema';
 
 const RUTA_HOME = '/home';
 // Mismos roles que muestran el módulo en Home.
@@ -48,6 +49,7 @@ const ReportesYExportacion = () => {
               <div className="rol">{usuario.rut}</div>
             </div>
           )}
+          <BotonTema />
           <button onClick={handleLogout} className="up-logout">
             <i className="bi bi-box-arrow-right"></i>
             Cerrar sesión

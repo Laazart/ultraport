@@ -4,6 +4,7 @@ import userService, { competenciaService, rolService } from '../../services/user
 import TextoRol from '../../components/TextoRol';
 import { esTimeout, MENSAJE_TIMEOUT } from '../../services/api';
 import './GestionDeUsuarios.css';
+import BotonTema from '../../components/tema/BotonTema';
 
 const ROJO = '#F2867D';
 
@@ -76,6 +77,9 @@ const obtenerNombreRol = (idRol) => {
         <div className="up-brand">
           <img src="/logo/logo-ultraport-color.svg" alt="Ultraport" className="up-logo" />
           <span className="sub">Panel de Turnos<TextoRol /></span>
+        </div>
+        <div className="up-user">
+          <BotonTema />
         </div>
       </div>
       <div className="up-subbar">
