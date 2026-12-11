@@ -78,6 +78,22 @@
   --up-turno1: #56C1E8;
   --up-turno2: #F2A63D;
   --up-turno3: #A78BFA;
+  --up-turno-otro: #A9B6C6;
+  /* Tickets: el color del turno es barra, círculo y texto; el número va encima */
+  --up-sobre-turno: #0A1420;
+  --up-turno1-fondo: rgba(86, 193, 232, 0.14);
+  --up-turno1-borde: rgba(86, 193, 232, 0.5);
+  --up-turno2-fondo: rgba(242, 166, 61, 0.14);
+  --up-turno2-borde: rgba(242, 166, 61, 0.5);
+  --up-turno3-fondo: rgba(167, 139, 250, 0.14);
+  --up-turno3-borde: rgba(167, 139, 250, 0.5);
+  --up-turno-otro-fondo: rgba(169, 182, 198, 0.12);
+  --up-turno-otro-borde: rgba(169, 182, 198, 0.4);
+  /* Estados del día del trabajador */
+  --up-descanso: #8CCBA6;
+  --up-descanso-fondo: #0C1622;
+  --up-raya: #0D1826;
+  --up-no-publicada-borde: rgba(242, 196, 109, 0.5);
   --up-verde: #6FCF97;
   --up-amarillo: #F2C46D;
   --up-celeste: #56C1E8;
@@ -168,6 +184,22 @@
   --up-turno1: #0B6A93;
   --up-turno2: #9A5300;
   --up-turno3: #6A3FC8;
+  --up-turno-otro: #4A5C72;
+  /* Número blanco sobre el tono oscuro del turno (5,8 a 6,9:1). Los fondos de
+     ticket son los mismos tintes claros; bordes al 70 % para ≥ 3:1. */
+  --up-sobre-turno: #FFFFFF;
+  --up-turno1-fondo: rgba(86, 193, 232, 0.14);
+  --up-turno1-borde: rgba(11, 106, 147, 0.7);
+  --up-turno2-fondo: rgba(242, 166, 61, 0.14);
+  --up-turno2-borde: rgba(154, 83, 0, 0.7);
+  --up-turno3-fondo: rgba(167, 139, 250, 0.14);
+  --up-turno3-borde: rgba(106, 63, 200, 0.7);
+  --up-turno-otro-fondo: rgba(169, 182, 198, 0.12);
+  --up-turno-otro-borde: rgba(74, 92, 114, 0.7);
+  --up-descanso: #1A6B3E;
+  --up-descanso-fondo: #F1F4F8;
+  --up-raya: #EEF2F7;
+  --up-no-publicada-borde: #A88418;
   --up-verde: #1A6B3E;
   --up-amarillo: #7F5A00;
   --up-celeste: #0B6A93;
