@@ -13,6 +13,12 @@ const getAuthHeaders = () => {
 };
 
 const userService = {
+  // Perfil y competencias del usuario autenticado (endpoint de solo lectura).
+  getMiPerfil: async () => {
+    const response = await http.get(`${API_URL}mi-perfil/`, getAuthHeaders());
+    return response.data;
+  },
+
   // Listado paginado (20 por página). Devuelve
   // { count, next, previous, results, pagina, total_paginas }.
   // Filtros en el servidor (vacíos = sin filtro):

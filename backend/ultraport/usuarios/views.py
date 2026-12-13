@@ -212,7 +212,18 @@ class UsuarioViewSet(viewsets.ModelViewSet):
     def destroy(self, request, *args, **kwargs):
         desactivar_usuario(self.get_object(), actor=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
-
+    @action(
+        detail=False,
+        methods=['get'],
+        url_path='mi-perfil',
+        permission_classes=[IsAuthenticated],
+    )
+    def mi_perfil(self, request):
+        usuario = request.user
+        return Response({
+            'usuario': UsuarioSerializer(usuario, context=self.get_serializer_context()).data,
+            'competencias': competencias_de(usuario),
+    })
 class RolViewSet(viewsets.ModelViewSet ):
     """Expone el catálogo fijo que el planificador usa al crear usuarios."""
     queryset = Rol.objects.all()

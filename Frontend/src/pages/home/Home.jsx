@@ -45,6 +45,14 @@ const MODULOS = [
     rolesPermitidos: [ROLES.ADMINISTRADOR, ROLES.PLANIFICADOR], 
   },
   {
+    id: 'mi-perfil',
+    icon: 'bi bi-person-circle',
+    titulo: 'Mi Perfil',
+    desc: 'Ver tu Perfil',
+    ruta: "/mi-perfil",
+    rolesPermitidos: [ROLES.ADMINISTRADOR, ROLES.PLANIFICADOR, ROLES.TRABAJADOR], 
+  },
+  {
     id: 'reportes',
     icon: 'bi-file-earmark-bar-graph',
     titulo: 'Reportes y Exportación',

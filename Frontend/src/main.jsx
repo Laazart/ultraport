@@ -10,6 +10,7 @@ import MallaDeTurnos from './pages/mallaDeTurnos/mallaDeTurnos'
 import GestionDeUsuarios from './pages/gestionDeUsuarios/GestionDeUsuarios'
 import ReportesYExportacion from './pages/reportesExportacion/ReportesYExportacion'
 import VerUsuario from './pages/gestionDeUsuarios/VerUsuario'
+import MiPerfil from './pages/gestionDeUsuarios/MiPerfil'
 import FormularioUsuario from './pages/gestionDeUsuarios/FormularioUsuario'
 import SolicitarRecuperacion from './pages/login/SolicitarRecuperacion';
 import RestablecerPassword from './pages/login/RestablecerPassword';
@@ -36,6 +37,7 @@ createRoot(document.getElementById('root')).render(
         <Route path="/olvide-contrasena" element={<SolicitarRecuperacion />} />
         <Route path="/resetear-password" element={<RestablecerPassword />} />
         <Route path="/usuarios/ver/:id" element={<VerUsuario />} />
+        <Route path="/mi-perfil" element={<MiPerfil />} />
         <Route path="/usuarios/nuevo" element={<FormularioUsuario />} />
         <Route path="/usuarios/editar/:id" element={<FormularioUsuario />} />
         <Route path="/malla/gestion" element={<GestionMalla />} />
