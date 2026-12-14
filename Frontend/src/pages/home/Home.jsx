@@ -46,7 +46,7 @@ const MODULOS = [
   },
   {
     id: 'mi-perfil',
-    icon: 'bi bi-person-circle',
+    icon: 'bi-person-circle',
     titulo: 'Mi Perfil',
     desc: 'Ver tu Perfil',
     ruta: "/mi-perfil",

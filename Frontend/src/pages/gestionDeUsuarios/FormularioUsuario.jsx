@@ -161,7 +161,6 @@ const FormularioUsuario = () => {
   };
 
   // --- Validación por campo ---
-
   const validarFormulario = () => {
     const errores = {};
     const valor = (campo) => String(formData[campo] ?? '').trim();
@@ -227,7 +226,6 @@ const FormularioUsuario = () => {
   );
 
   // --- Competencias ---
-
   const nombreLicencia = (idTipo) =>
     catalogo.tiposLicencia.find((t) => String(t.id_tipo_licencia) === String(idTipo))?.nombre_licencia ?? '';
 
@@ -534,7 +532,6 @@ const FormularioUsuario = () => {
                       required
                       {...propsCampo('id_rol')}
                     >
-                      {/*5 Administrador | 7 Encargado de Planificacion | 6 Trabajador */}
                       <option value="">Selecciona un rol...</option>
                       <option value="1">Administrador</option>
                       <option value="2">Encargado de Planificacion</option>

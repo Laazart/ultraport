@@ -763,7 +763,6 @@
 }
 
 /* Rango personalizado */
-
 .hor-rango {
   display: flex;
   flex-wrap: wrap;
@@ -784,7 +783,6 @@
 .hor-rango-error { color: var(--up-peligro-texto); font-size: 13px; }
 
 /* Filtros de la matriz */
-
 .hor-filtros {
   display: flex;
   flex-wrap: wrap;

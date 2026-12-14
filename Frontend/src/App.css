@@ -6,37 +6,6 @@
     animation-duration: 666ms;
 
 }
-/* Create a custom animation
-@keyframes move-out {
-  from {
-    transform: translateY(0%);
-  }
-
-  to {
-    transform: translateY(-100%);
-  }
-}
-
-@keyframes move-in {
-  from {
-    transform: translateY(100%);
-  }
-
-  to {
-    transform: translateY(0%);
-  }
-}
-
- Apply the custom animation to the old and new page states 
-::view-transition-old(root) {
-  animation: 0.4s ease-in both move-out;
-}
-
-::view-transition-new(root) {
-  animation: 0.4s ease-in both move-in;
-} */
-
-
 
 :root {
     --color00: #030F27;
@@ -48,7 +17,6 @@
     --color-transparencia00: rgba(6, 25, 65, .9);
     --color-transparencia01: rgba(6, 25, 65, .8);
     --color-transparencia02: rgba(6, 25, 65, .2);
-    
 }
 
 p {
@@ -228,7 +196,6 @@ h1.font-bebas {
     border-radius: 5px;
     color: var(--color02);
     font-size: 40px !important;
-
 }
 
 .bg-index-ultraport {
@@ -382,9 +349,7 @@ a.btn-noticias:hover {
     text-align: center;
 }
 
-
 /* INDEX NOTICIAS MODULO +++++++++++++++++++++++++++++++++++++++++++++ */
-
 .index-noticia-modulo {
     width: 100%;
     height: 500px;
@@ -435,7 +400,6 @@ a.btn-noticias:hover {
 }
 
 /* PAGINA ULTRAPORT ++++++++++++++++++++++++++++++++++++++++++++++++ */
-
 .ultraport-video-fondo,
 .ultraport-video-fondo video,
 .ultraport-video-fondo-bg,
@@ -557,7 +521,6 @@ a.btn-noticias:hover {
     max-width: 150px;
     color: var(--color02);
     font-weight: 100;
-    
 }
 
 .historia .active {
@@ -641,13 +604,11 @@ a:hover .historia-info-texto {
     color: var(--color01);
 }
 
-
 .historia-info-pdf i {
     font-size: 36px;
 }
 
 /* NOTICIAS +++++++++++++++++++++++++++++++++++++++++++++++  */
-
 .navegador {
     width: 100%;
 }
@@ -675,7 +636,6 @@ a:hover .historia-info-texto {
     color: var(--color02);
 }
 
-
 /* ORGULLO PORTUARIO +++++++++++++++++++++++++++++++++++++ */
 
 .carousel-item img {
@@ -685,9 +645,7 @@ a:hover .historia-info-texto {
     object-position: 50% 50%;
 }
 
-
 /* SOSTENIBILIDAD ++++++++++++++++++++++++++++++++++++++++ */
-
 .sostenibilidad-estrategia,
 .sostenibilidad-estrategia-video,
 .sostenibilidad-estrategia-bg,
@@ -798,7 +756,6 @@ a:hover .historia-info-texto {
 }
 
 /* SERVICIOS +++++++++++++++++++++++++++++ */
-
 .terminales-contenedor,
 .terminales-img,
 .terminales-bg,
@@ -829,7 +786,6 @@ a:hover .historia-info-texto {
 .terminales-bg {
     background: var(--color-transparencia01);
 }
-
 
 .terminal-modulo {
     width: 100%;
@@ -938,10 +894,7 @@ a:hover .historia-info-texto {
     margin: 30px 0;
 }
 
-
-
 /* NOTICIAS SINGLE +++++++++++++ */
-
 .noticia-banner-contendor {
     width: 100%;
     height: 66vh;
@@ -971,8 +924,6 @@ a:hover .historia-info-texto {
     object-position: 50% bottom;
 }
 
-
-
 .noticia-banner-bg {
     background: var(--color-transparencia01);
     width: 100%;
@@ -995,7 +946,6 @@ a:hover .historia-info-texto {
     border-bottom: solid 1px var(--color01);
     margin-bottom: 25px;
     padding-bottom: 25px;
-
 }
 
 img.otra-noticia-min {
@@ -1015,18 +965,6 @@ img.otra-noticia-min {
 .otra-noticia a:hover {
     text-decoration: dotted !important;
 }
-
-/* .otra-noticia a img {
-    transition: all ease 300ms;
-    outline: solid 9px transparent;
-    outline-offset: -9px;
-}
-
-.otra-noticia a:hover img {
-    filter: grayscale(100);
-    outline-color: var(--color01);
-    scale: 105%;
-} */
 
 .otra-noticia .col-4 {
     position: relative;
@@ -1064,7 +1002,6 @@ a.noticias-volver {
 a.noticias-volver:hover {
     background: var(--color02);
 }
-
 
 .borde-separador-cierre-color03 {
   position: relative;
@@ -1138,7 +1075,6 @@ a.noticias-volver:hover {
     text-decoration: none;
 }
 
-
 /* SLIDER NUESTRA HISTORIA +++++++++++++++++++++++++++++++++ */
 
 img.img-historia {
@@ -1146,7 +1082,6 @@ img.img-historia {
     width: auto;
     object-fit: cover;
 }
-
 
 /* ===== CONTROLES DE CAROUSEL ABAJO ===== */
 #carouselExample {
@@ -1208,16 +1143,11 @@ img.img-historia {
   border-bottom: 2px solid var(--color01);
 }
 
-
 .carousel-historia p {
     font-size: 14px;
 }
 
-
-
 /* FOOTER ++++++++++++++++++++++++++++++++++++++++++++++++ */
-
-
 footer {
     background: var(--color01);
     color: var(--color04);
@@ -1376,8 +1306,6 @@ body.ult-noscroll{
 
 body.ult-noscroll{ overflow: hidden; }
 
-
-
 @media (max-width: 767px){
     img.movil-img-certificacion{ 
         max-width: 60px; 
@@ -1394,8 +1322,6 @@ body.ult-noscroll{ overflow: hidden; }
         display: none;
     }
 }
-
-
 
 /* ==========================================================
    IFRAME NOTICIAS DESTACADAS
@@ -1435,5 +1361,3 @@ body.ult-noscroll{ overflow: hidden; }
         height: 470px;
     }
 }
-
-/*Anotacion para forzar cambio styles*/

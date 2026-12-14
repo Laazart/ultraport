@@ -127,7 +127,6 @@ const horarioService = {
   },
 
   // --- Faenas de cada turno de la malla y sus puestos (cupos) ---
-
   listarAreas: async () => {
     const response = await http.get(`${API_URL}areas/`, getAuthHeaders());
     return response.data;
@@ -228,4 +227,3 @@ descargarArchivo: async (url, params, nombre) => {
 };
 
 export default horarioService;
-
