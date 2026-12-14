@@ -23,15 +23,12 @@ MSG_PACTADAS = 'h pactadas'
 
 _ruts = count(80000000)
 
-
 def _rut_valido():
     cuerpo = str(next(_ruts))
     return f'{cuerpo}-{calcular_digito_verificador(cuerpo)}'
 
-
 def _dia(n):
     return LUNES + timedelta(days=n)
-
 
 class BloquesOficialesTests(TestCase):
     def test_migracion_deja_horarios_oficiales(self):
@@ -45,7 +42,6 @@ class BloquesOficialesTests(TestCase):
             3: (time(23), time(6, 30)),
         })
         self.assertTrue(BloqueTurno.objects.get(orden_secuencia=3).es_nocturno)
-
 
 class ReglasAsignacionTests(TestCase):
     def setUp(self):
@@ -96,7 +92,6 @@ class ReglasAsignacionTests(TestCase):
         )
 
     # --- bono_turno ---
-
     def test_bono_turno_dos_noches_seguidas_bloqueado(self):
         t = self._trabajador(self.bono)
         self.assertPermitido(self._asignar(t, _dia(0), self.tercero))
@@ -118,7 +113,6 @@ class ReglasAsignacionTests(TestCase):
         self.assertBloqueado(self._asignar(t, _dia(5), self.primero), MSG_PACTADAS)
 
     # --- cppt ---
-
     def test_cppt_maximo_tres_noches_seguidas_sin_limite_semanal(self):
         t = self._trabajador(self.cppt)
         for n in (0, 1, 2):
@@ -140,14 +134,12 @@ class ReglasAsignacionTests(TestCase):
         self.assertBloqueado(self._asignar(t, _dia(7), self.tercero), MSG_CONSECUTIVAS)
 
     # --- eventual ---
-
     def test_eventual_siete_noches_permitido(self):
         t = self._trabajador(self.eventual)
         for n in range(7):
             self.assertPermitido(self._asignar(t, _dia(n), self.tercero))
 
     # --- descanso y traslape ---
-
     def test_tercero_y_primero_del_dia_siguiente_bloqueado(self):
         t = self._trabajador(self.eventual)
         self.assertPermitido(self._asignar(t, _dia(0), self.tercero))
@@ -181,7 +173,6 @@ class ReglasAsignacionTests(TestCase):
         self.assertBloqueado(errores, MSG_TRASLAPE)
 
     # --- inasistencia ---
-
     def _inasistencia(self, usuario, inicio, fin=None, estado=NotificacionInasistencia.APROBADO, bloques=()):
         aviso = NotificacionInasistencia.objects.create(
             id_usuario=usuario, motivo='Licencia', fecha_inicio=inicio,
@@ -264,7 +255,6 @@ class ReglasAsignacionTests(TestCase):
         t = self._trabajador(self.eventual)
         self._inasistencia(t, _dia(0), estado=NotificacionInasistencia.RECHAZADO)
         self.assertPermitido(self._errores(t, _dia(0), self.primero))
-
 
 class ContratoNochesTests(APITestCase):
     """Límites de noches: validación del serializer y exposición por la API (solo lectura)."""

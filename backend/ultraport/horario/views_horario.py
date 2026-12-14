@@ -10,7 +10,6 @@ from .serializers_horario import (
     RangoLimitadoSerializer,
 )
 
-
 class HorarioDiaView(APIView):
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.VER_HORARIO
@@ -20,7 +19,6 @@ class HorarioDiaView(APIView):
         filtro.is_valid(raise_exception=True)
         fecha = filtro.validated_data.get('fecha') or timezone.localdate()
         return Response(HorarioDiaSerializer(horario_del_dia(fecha, request.user)).data)
-
 
 class HorarioSemanaView(APIView):
     """RF-14: semana (lunes a domingo) que contiene ?desde=; por defecto, la actual.
@@ -33,7 +31,6 @@ class HorarioSemanaView(APIView):
         filtro.is_valid(raise_exception=True)
         desde = filtro.validated_data.get('desde') or timezone.localdate()
         return Response(HorarioRangoSerializer(horario_semana(desde, request.user)).data)
-
 
 class HorarioRangoView(APIView):
     """RF-14: días de ?desde= a ?hasta= (obligatorios, ambos inclusive, máx. 62),

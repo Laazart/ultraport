@@ -14,7 +14,6 @@ from .serializers import FiltroAuditoriaSerializer, RegistroAuditoriaSerializer
 class PaginacionAuditoria(PaginacionConTotales):
     page_size = 50
 
-
 class RegistroAuditoriaListView(generics.ListAPIView):
     """
     Registro de auditoría (solo lectura), del más reciente al más antiguo.
@@ -31,7 +30,6 @@ class RegistroAuditoriaListView(generics.ListAPIView):
         filtro.is_valid(raise_exception=True)
         queryset = RegistroAuditoria.objects.select_related('actor__id_rol').order_by('-fecha', '-id_registro')
         return filtro.filtrar(queryset)
-
 
 class AccionesAuditoriaView(APIView):
     """Catálogo de acciones y entidades, para los filtros del frontend."""

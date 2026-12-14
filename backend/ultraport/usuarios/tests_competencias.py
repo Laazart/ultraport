@@ -14,10 +14,8 @@ from .permissions import Roles
 from .serializers import MENSAJE_VENCIMIENTO_ANTERIOR
 from .tests import contrato_de_tipo, crear_usuario
 
-
 def _url(usuario):
     return f'/api/usuarios/{usuario.pk}/competencias/'
-
 
 class CompetenciasTests(APITestCase):
     def setUp(self):
@@ -43,7 +41,6 @@ class CompetenciasTests(APITestCase):
                 'fecha_vencimiento': str(vencimiento)}
 
     # --- Puestos ---
-
     def test_asignar_y_quitar_puestos(self):
         resp = self._put({'puestos': [self.capataz.pk, self.operador.pk]})
         self.assertEqual(resp.status_code, 200)
@@ -63,7 +60,6 @@ class CompetenciasTests(APITestCase):
         self.assertEqual(UsuarioPuesto.objects.filter(id_usuario=self.trabajador).count(), 1)
 
     # --- Licencias ---
-
     def test_agregar_editar_y_quitar_licencia(self):
         emision = self.hoy - timedelta(days=30)
         resp = self._put({'licencias': [self._licencia(self.lic_b, emision, self.hoy + timedelta(days=300))]})
@@ -119,7 +115,6 @@ class CompetenciasTests(APITestCase):
         self.assertFalse(UsuarioPuesto.objects.filter(id_usuario=self.trabajador).exists())
 
     # --- Maquinaria ---
-
     def test_agregar_editar_y_quitar_maquinaria(self):
         resp = self._put({'maquinarias': [{'id_maquinaria': self.horquilla.pk, 'fecha_vencimiento': None}]})
         self.assertEqual(resp.status_code, 200)
@@ -169,7 +164,6 @@ class CompetenciasTests(APITestCase):
         self.assertEqual(resp.data['advertencias'], [])
 
     # --- Contrato ---
-
     def test_contrato_se_edita_y_aparece_en_competencias(self):
         contrato = Contrato.objects.get(tipo='cppt')
         resp = self.client.patch(
@@ -181,7 +175,6 @@ class CompetenciasTests(APITestCase):
         self.assertEqual(resp.data['contrato']['tipo_display'], 'CPPT')
 
     # --- Permisos ---
-
     def test_permisos(self):
         admin = crear_usuario('admin@test.cl', '33333333-3', rol=Roles.ADMINISTRADOR)
         for usuario, esperado in ((self.encargado, 200), (admin, 200), (self.trabajador, 403)):
@@ -198,7 +191,6 @@ class CompetenciasTests(APITestCase):
     def test_sin_autenticar(self):
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get(_url(self.trabajador)).status_code, 401)
-
 
 class QuitarLicenciaAfectaAsignacionTests(APITestCase):
     def test_tras_quitar_licencia_ya_no_es_apto(self):

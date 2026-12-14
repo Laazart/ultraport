@@ -8,7 +8,6 @@ from .tests import LOGIN_URL, PASSWORD, USUARIOS_URL, crear_usuario
 
 NUEVA = 'Muelle-Norte-9x'
 
-
 def _claves_y_valores(dato):
     """Recorre una respuesta JSON y entrega todas sus claves y valores de texto."""
     if isinstance(dato, dict):
@@ -20,7 +19,6 @@ def _claves_y_valores(dato):
             yield from _claves_y_valores(valor)
     elif isinstance(dato, str):
         yield dato
-
 
 class EdicionPasswordTests(APITestCase):
     def setUp(self):

@@ -63,7 +63,6 @@ class SolicitarRecuperacionView(APIView):
         # Misma respuesta exista o no la cuenta (RF-05).
         return Response({'mensaje': MENSAJE_GENERICO}, status=status.HTTP_200_OK)
 
-
 class RestablecerPasswordView(APIView):
     permission_classes = [AllowAny]
 
@@ -86,7 +85,6 @@ class RestablecerPasswordView(APIView):
 class PaginacionUsuarios(PaginacionConTotales):
     """20 usuarios por página (?page=N). Agrega total de páginas y página actual."""
     page_size = 20
-
 
 class UsuarioViewSet(viewsets.ModelViewSet):
     serializer_class = UsuarioSerializer
@@ -240,15 +238,11 @@ class ContratoViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.USUARIOS_GESTIONAR
 
-
-
-
 class PuestoViewSet(viewsets.ModelViewSet):
     queryset = Puesto.objects.all()
     serializer_class = PuestoSerializer
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.USUARIOS_GESTIONAR
-
 
 class TipoLicenciaViewSet(viewsets.ModelViewSet):
     queryset = TipoLicencia.objects.all()
@@ -256,13 +250,11 @@ class TipoLicenciaViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.USUARIOS_GESTIONAR
 
-
 class MaquinariaViewSet(viewsets.ModelViewSet):
     queryset = Maquinaria.objects.all()
     serializer_class = MaquinariaSerializer
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.USUARIOS_GESTIONAR
-
 
 class UsuarioPuestoViewSet(viewsets.ModelViewSet):
     queryset = UsuarioPuesto.objects.all()
@@ -270,13 +262,11 @@ class UsuarioPuestoViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.USUARIOS_GESTIONAR
 
-
 class UsuarioLicenciaViewSet(viewsets.ModelViewSet):
     queryset = UsuarioLicencia.objects.all()
     serializer_class = UsuarioLicenciaSerializer
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.USUARIOS_GESTIONAR
-
 
 class UsuarioMaquinariaViewSet(viewsets.ModelViewSet):
     queryset = UsuarioMaquinaria.objects.all()

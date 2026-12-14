@@ -12,15 +12,12 @@ from .reglas import validar_asignacion, candidatos_para_turno
 # acción en auditoría dentro de su propia transacción: si la acción falla, no
 # queda registro.
 
-
 def _validar_no_publicada(malla):
     if malla.estado == Malla.Estados.PUBLICADA:
         raise ValidationError('La malla ya está publicada.')
 
-
 def _esta_publicada(malla):
     return malla.estado == Malla.Estados.PUBLICADA
-
 
 def _estado_inicial(malla):
     """En una malla publicada las asignaciones nuevas nacen confirmadas."""
@@ -28,10 +25,8 @@ def _estado_inicial(malla):
         return Asignacion.Estados.CONFIRMADO
     return Asignacion.Estados.BORRADOR
 
-
 def _cupos_ocupados(turno):
     return turno.asignaciones.filter(estado__in=ESTADOS_ACTIVOS).count()
-
 
 def _detalle_asignacion(asignacion):
     return {
@@ -40,16 +35,13 @@ def _detalle_asignacion(asignacion):
         'malla': asignacion.id_turno.id_malla_id,
     }
 
-
 CUPOS_MIN, CUPOS_MAX = 1, 999
-
 
 def _validar_fecha_nueva(fecha):
     if fecha <= timezone.localdate():
         raise ValidationError('La planificación debe ser para una fecha futura.')
     if Malla.objects.filter(fecha=fecha).exists():
         raise ValidationError('Ya existe una malla para esa fecha.')
-
 
 @transaction.atomic
 def iniciar_malla_del_dia(fecha, *, actor):
@@ -65,7 +57,6 @@ def iniciar_malla_del_dia(fecha, *, actor):
     })
     return malla
 
-
 def malla_origen_para(fecha):
     """Malla más reciente anterior a `fecha` que tenga faenas (la que se sugiere copiar)."""
     return (
@@ -76,7 +67,6 @@ def malla_origen_para(fecha):
         .first()
     )
 
-
 def mallas_para_copiar(malla):
     """Mallas con faenas que pueden copiarse en `malla` (todas menos ella), más recientes primero."""
     return (
@@ -86,7 +76,6 @@ def mallas_para_copiar(malla):
         .annotate(total_faenas=models.Count('faenas', distinct=True))
         .order_by('-fecha')
     )
-
 
 @transaction.atomic
 def copiar_faenas_de(malla, fecha_origen, *, actor):
@@ -140,7 +129,6 @@ def copiar_faenas_de(malla, fecha_origen, *, actor):
     })
     return origen, len(faenas_origen), len(turnos)
 
-
 # --- Faenas y sus puestos (también en mallas publicadas) ---
 
 def _nombre_faena(nombre):
@@ -150,7 +138,6 @@ def _nombre_faena(nombre):
     if len(nombre) > 100:
         raise ValidationError({'nombre': ['El nombre de la faena no puede superar 100 caracteres.']})
     return nombre
-
 
 def _validar_nombre_unico(id_malla, id_bloque, nombre, excluir=None):
     # Se compara en Python: en SQLite LOWER()/iexact solo convierten ASCII y
@@ -163,11 +150,9 @@ def _validar_nombre_unico(id_malla, id_bloque, nombre, excluir=None):
     if nombre.casefold() in {n.casefold() for n in nombres}:
         raise ValidationError({'nombre': [f'Ya existe la faena "{nombre}" en este turno de la malla.']})
 
-
 def _validar_cupos(cupos):
     if not isinstance(cupos, int) or not CUPOS_MIN <= cupos <= CUPOS_MAX:
         raise ValidationError({'cupos': [f'Los cupos deben estar entre {CUPOS_MIN} y {CUPOS_MAX}.']})
-
 
 def _guardar_unico(obj, campo, mensaje):
     """Guarda y traduce una carrera contra la restricción única en un 400."""
@@ -177,13 +162,11 @@ def _guardar_unico(obj, campo, mensaje):
     except IntegrityError:
         raise ValidationError({campo: [mensaje]})
 
-
 def _datos_faena(faena):
     return {
         'malla': faena.id_malla_id, 'bloque': faena.id_bloque_id,
         'nombre': faena.nombre, 'area': faena.id_area_id,
     }
-
 
 @transaction.atomic
 def crear_faena(malla, bloque, nombre, area=None, *, actor):
@@ -199,9 +182,7 @@ def crear_faena(malla, bloque, nombre, area=None, *, actor):
     registrar(actor, Acciones.FAENA_CREAR, Entidades.FAENA, faena.pk, _datos_faena(faena))
     return faena
 
-
 _SIN_CAMBIO = object()
-
 
 @transaction.atomic
 def editar_faena(faena, *, nombre=_SIN_CAMBIO, area=_SIN_CAMBIO, actor):
@@ -221,7 +202,6 @@ def editar_faena(faena, *, nombre=_SIN_CAMBIO, area=_SIN_CAMBIO, actor):
             'a': {'nombre': despues['nombre'], 'area': despues['area']},
         })
     return faena
-
 
 @transaction.atomic
 def mover_faena(faena, sentido, *, actor):
@@ -248,7 +228,6 @@ def mover_faena(faena, sentido, *, actor):
     })
     return hermanas
 
-
 def _bloquear_si_tiene_asignaciones(asignaciones, que, eliminar):
     """No se elimina nada con asignaciones: activas (hay que quitarlas) ni historial."""
     activas = asignaciones.filter(estado__in=ESTADOS_ACTIVOS).count()
@@ -262,7 +241,6 @@ def _bloquear_si_tiene_asignaciones(asignaciones, que, eliminar):
             f'{que} tiene {historial} asignación(es) en el historial de reemplazos; '
             'no se puede eliminar para conservar el historial.'
         )
-
 
 @transaction.atomic
 def eliminar_faena(faena, *, actor):
@@ -280,13 +258,11 @@ def eliminar_faena(faena, *, actor):
     faena.delete()
     registrar(actor, Acciones.FAENA_ELIMINAR, Entidades.FAENA, id_faena, detalle)
 
-
 def _datos_turno(turno):
     return {
         'malla': turno.id_malla_id, 'bloque': turno.id_bloque_id, 'faena': turno.id_faena_id,
         'puesto': turno.id_puesto_id, 'cupos': turno.cupos,
     }
-
 
 @transaction.atomic
 def agregar_puesto(faena, puesto, cupos, maquinaria=None, licencia=None, *, actor):
@@ -302,7 +278,6 @@ def agregar_puesto(faena, puesto, cupos, maquinaria=None, licencia=None, *, acto
     registrar(actor, Acciones.TURNO_AGREGAR, Entidades.TURNO, turno.pk, _datos_turno(turno))
     return turno
 
-
 @transaction.atomic
 def cambiar_cupos(turno, cupos, *, actor):
     _validar_cupos(cupos)
@@ -316,7 +291,6 @@ def cambiar_cupos(turno, cupos, *, actor):
     })
     return turno
 
-
 @transaction.atomic
 def quitar_puesto(turno, *, actor):
     turno = Turno.objects.select_for_update().get(pk=turno.pk)
@@ -327,7 +301,6 @@ def quitar_puesto(turno, *, actor):
     id_turno = turno.pk
     turno.delete()
     registrar(actor, Acciones.TURNO_QUITAR, Entidades.TURNO, id_turno, detalle)
-
 
 def _crear_asignacion(turno, usuario, automatica=False):
     """Valida y crea la asignación, sin auditar (lo hace el servicio que la usa)."""
@@ -345,7 +318,6 @@ def _crear_asignacion(turno, usuario, automatica=False):
         asignado_automaticamente=automatica,
     )
 
-
 @transaction.atomic
 def asignar_usuario(turno, usuario, *, actor):
     asignacion = _crear_asignacion(turno, usuario)
@@ -353,11 +325,9 @@ def asignar_usuario(turno, usuario, *, actor):
               _detalle_asignacion(asignacion))
     return asignacion
 
-
 def _marcar_reemplazada(asignacion):
     asignacion.estado = Asignacion.Estados.REEMPLAZADO
     asignacion.save(update_fields=['estado', 'fecha_actualizacion'])
-
 
 @transaction.atomic
 def quitar_asignacion(asignacion, *, actor):
@@ -371,7 +341,6 @@ def quitar_asignacion(asignacion, *, actor):
         asignacion.delete()
         detalle['modo'] = 'eliminada'
     registrar(actor, Acciones.ASIGNACION_QUITAR, Entidades.ASIGNACION, id_asignacion, detalle)
-
 
 @transaction.atomic
 def mover_asignacion(asignacion, turno_destino, *, actor):
@@ -408,7 +377,6 @@ def mover_asignacion(asignacion, turno_destino, *, actor):
     })
     return resultado
 
-
 @transaction.atomic
 def reemplazar_asignacion(asignacion, nuevo_usuario, *, actor):
     turno = asignacion.id_turno
@@ -424,7 +392,6 @@ def reemplazar_asignacion(asignacion, nuevo_usuario, *, actor):
         'asignacion_anterior': asignacion.pk,
     })
     return nueva
-
 
 @transaction.atomic
 def autocompletar_malla(malla, *, actor):
@@ -471,7 +438,6 @@ def autocompletar_malla(malla, *, actor):
     })
     return creadas
 
-
 @transaction.atomic
 def publicar_malla(malla, exigir_cupos=None, *, actor):
     _validar_no_publicada(malla)
@@ -495,9 +461,7 @@ def publicar_malla(malla, exigir_cupos=None, *, actor):
     })
     return malla
 
-
 # --- Inasistencias ---
-
 @transaction.atomic
 def crear_inasistencia(datos, *, actor):
     """Aviso de inasistencia del propio trabajador (el usuario sale de la sesión, no del body)."""
@@ -514,7 +478,6 @@ def crear_inasistencia(datos, *, actor):
         'turnos': sorted(b.orden_secuencia for b in bloques),
     })
     return notificacion
-
 
 def conflictos_de_aviso(notificacion):
     """
@@ -539,7 +502,6 @@ def conflictos_de_aviso(notificacion):
     if bloques:
         qs = qs.filter(id_turno__id_bloque__in=bloques)
     return list(qs)
-
 
 @transaction.atomic
 def cambiar_estado_inasistencia(notificacion, estado, *, actor):

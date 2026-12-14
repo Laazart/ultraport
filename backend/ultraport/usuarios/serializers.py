@@ -13,7 +13,6 @@ from .validar_rut import validar_rut_modulo_11, normalizar_rut
 
 MENSAJE_CREDENCIALES_INVALIDAS = 'RUT, correo o contraseña incorrectos'
 
-
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     """Login con RUT o correo + contraseña (RF-01) y entrega de JWT (RF-04)."""
     username_field = 'identificador'
@@ -57,7 +56,6 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return data
 class SolicitarRecuperacionSerializer(serializers.Serializer):
     identificador = serializers.CharField(help_text='RUT o correo de la cuenta.')
-
 
 class RestablecerPasswordSerializer(serializers.Serializer):
     token = serializers.CharField()
@@ -173,20 +171,15 @@ class ContratoSerializer(serializers.ModelSerializer):
         fields = ['id_contrato','tipo','modalidad','turno_habitual','horas_semanales_pactadas','permite_horas_extra','max_noches_consecutivas','max_noches_semana', 'fecha_inicio','fecha_termino',"fecha_creacion","fecha_actualizacion"]
         read_only_fields = ['id_contrato', 'fecha_creacion', 'fecha_actualizacion']
 
-
-
-
 class PuestoSerializer(serializers.ModelSerializer):
     class Meta:
         model = Puesto
         fields = ['id_puesto', 'nombre_puesto', 'descripcion']
 
-
 class TipoLicenciaSerializer(serializers.ModelSerializer):
     class Meta:
         model = TipoLicencia
         fields = ['id_tipo_licencia', 'nombre_licencia', 'descripcion', 'vigencia_dias']
-
 
 class MaquinariaSerializer(serializers.ModelSerializer):
     class Meta:
@@ -194,20 +187,16 @@ class MaquinariaSerializer(serializers.ModelSerializer):
         fields = ['id_maquinaria', 'nombre_maquinaria', 'especialidad',
                   'id_puesto_asociado', 'id_tipo_licencia_requerida']
 
-
 class UsuarioPuestoSerializer(serializers.ModelSerializer):
     class Meta:
         model = UsuarioPuesto
         fields = ['id_usuario_puesto', 'id_usuario', 'id_puesto', 'fecha_asignacion']
 
-
 MENSAJE_VENCIMIENTO_ANTERIOR = 'La fecha de vencimiento debe ser posterior a la fecha de emisión.'
-
 
 def _validar_fechas_licencia(emision, vencimiento):
     if emision and vencimiento and vencimiento <= emision:
         raise serializers.ValidationError({'fecha_vencimiento': MENSAJE_VENCIMIENTO_ANTERIOR})
-
 
 class UsuarioLicenciaSerializer(serializers.ModelSerializer):
     class Meta:
@@ -223,15 +212,10 @@ class UsuarioLicenciaSerializer(serializers.ModelSerializer):
         )
         return attrs
 
-
 class UsuarioMaquinariaSerializer(serializers.ModelSerializer):
     class Meta:
         model = UsuarioMaquinaria
         fields = ['id_usuario_maquinaria', 'id_usuario', 'id_maquinaria', 'fecha_vencimiento']
-
-
-
-
 
 class ContratoResumenSerializer(serializers.ModelSerializer):
     tipo_display = serializers.CharField(source='get_tipo_display', read_only=True)
@@ -241,14 +225,12 @@ class ContratoResumenSerializer(serializers.ModelSerializer):
         fields = ['id_contrato', 'tipo', 'tipo_display', 'modalidad', 'turno_habitual',
                   'horas_semanales_pactadas', 'fecha_inicio', 'fecha_termino']
 
-
 class PuestoAsignadoSerializer(serializers.ModelSerializer):
     nombre_puesto = serializers.CharField(source='id_puesto.nombre_puesto', read_only=True)
 
     class Meta:
         model = UsuarioPuesto
         fields = ['id_puesto', 'nombre_puesto', 'fecha_asignacion']
-
 
 class LicenciaAsignadaSerializer(serializers.ModelSerializer):
     nombre_licencia = serializers.CharField(source='id_tipo_licencia.nombre_licencia', read_only=True)
@@ -261,7 +243,6 @@ class LicenciaAsignadaSerializer(serializers.ModelSerializer):
 
     def get_vencida(self, obj):
         return esta_vencida(obj.fecha_vencimiento)
-
 
 class MaquinariaCertificadaSerializer(serializers.ModelSerializer):
     nombre_maquinaria = serializers.CharField(source='id_maquinaria.nombre_maquinaria', read_only=True)
@@ -276,7 +257,6 @@ class MaquinariaCertificadaSerializer(serializers.ModelSerializer):
 
     def get_vencida(self, obj):
         return esta_vencida(obj.fecha_vencimiento)
-
 
 def competencias_de(usuario):
     """Representación de lectura de las competencias de un usuario."""
@@ -293,7 +273,6 @@ def competencias_de(usuario):
             many=True).data,
     }
 
-
 class LicenciaEntradaSerializer(serializers.Serializer):
     id_tipo_licencia = serializers.PrimaryKeyRelatedField(queryset=TipoLicencia.objects.all())
     fecha_emision = serializers.DateField()
@@ -304,11 +283,9 @@ class LicenciaEntradaSerializer(serializers.Serializer):
         _validar_fechas_licencia(attrs['fecha_emision'], attrs['fecha_vencimiento'])
         return attrs
 
-
 class MaquinariaEntradaSerializer(serializers.Serializer):
     id_maquinaria = serializers.PrimaryKeyRelatedField(queryset=Maquinaria.objects.all())
     fecha_vencimiento = serializers.DateField(allow_null=True, required=False)
-
 
 class CompetenciasSerializer(serializers.Serializer):
     """

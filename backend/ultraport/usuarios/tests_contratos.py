@@ -14,14 +14,12 @@ CAMPOS_COPIADOS = [
     'max_noches_consecutivas', 'max_noches_semana', 'fecha_inicio', 'fecha_termino',
 ]
 
-
 def _migrar(destino):
     """Migra usuarios a `destino` y devuelve el registro de modelos de ese estado."""
     executor = MigrationExecutor(connection)
     executor.migrate([destino])
     executor.loader.build_graph()
     return executor.loader.project_state([destino]).apps
-
 
 class FusionContratosMigracionTests(TransactionTestCase):
     """0009 fusiona duplicados idénticos y 0010 agrega la restricción única."""
@@ -86,7 +84,6 @@ class FusionContratosMigracionTests(TransactionTestCase):
         apps.get_model('usuarios', 'Usuario').objects.filter(pk=usuario.pk).delete()
         Contrato_h.objects.filter(pk=distinto.pk).delete()
 
-
 class ContratoTipoUnicoTests(TestCase):
     def test_no_se_puede_crear_un_segundo_contrato_del_mismo_tipo(self):
         existente = Contrato.objects.get(tipo='cppt')
@@ -97,7 +94,6 @@ class ContratoTipoUnicoTests(TestCase):
                 fecha_inicio=existente.fecha_inicio,
             )
         self.assertEqual(Contrato.objects.filter(tipo='cppt').count(), 1)
-
 
 class ContratoApiSoloLecturaTests(APITestCase):
     URL = '/api/contratos/'

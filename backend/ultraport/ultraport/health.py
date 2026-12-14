@@ -7,7 +7,6 @@ from rest_framework.response import Response
 
 logger = logging.getLogger(__name__)
 
-
 @api_view(['GET'])
 @authentication_classes([])
 @permission_classes([AllowAny])

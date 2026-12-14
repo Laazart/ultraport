@@ -6,10 +6,8 @@ transacción, después de hacer la acción: si la acción falla, la transacción
 se revierte y el registro desaparece con ella.
 """
 import json
-
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection
-
 from .acciones import ACCIONES, ENTIDADES
 from .models import RegistroAuditoria
 
@@ -25,7 +23,6 @@ MAX_DETALLE_CARACTERES = 2048
 _ACCIONES_VALIDAS = {valor for valor, _ in ACCIONES}
 _ENTIDADES_VALIDAS = {valor for valor, _ in ENTIDADES}
 
-
 def _sanear(valor):
     if isinstance(valor, dict):
         return {
@@ -36,14 +33,12 @@ def _sanear(valor):
         return [_sanear(v) for v in valor]
     return valor
 
-
 def sanear_detalle(detalle):
     """Quita claves prohibidas, normaliza a JSON plano y acota el tamaño."""
     limpio = json.loads(json.dumps(_sanear(detalle or {}), cls=DjangoJSONEncoder))
     if len(json.dumps(limpio)) > MAX_DETALLE_CARACTERES:
         return {'truncado': True, 'claves': sorted(limpio)[:20] if isinstance(limpio, dict) else []}
     return limpio
-
 
 def registrar(actor, accion, entidad, id_entidad=None, detalle=None):
     """

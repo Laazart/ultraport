@@ -12,7 +12,6 @@ from django.core.exceptions import ValidationError
 MAX_HISTORIAL_PASSWORD = 5
 MENSAJE_PASSWORD_REUTILIZADA = 'No puedes usar una contraseña que ya utilizaste anteriormente.'
 
-
 def password_reutilizada(usuario, nueva):
     """True si `nueva` coincide con la contraseña actual o con una de las últimas del historial."""
     if usuario.pk is None:
@@ -29,7 +28,6 @@ def password_reutilizada(usuario, nueva):
     )
     return any(check_password(nueva, hash_anterior) for hash_anterior in anteriores)
 
-
 def registrar_password_anterior(usuario, hash_anterior):
     """Guarda el hash reemplazado y deja solo los MAX_HISTORIAL_PASSWORD más recientes."""
     from .models import HistorialPassword
@@ -40,7 +38,6 @@ def registrar_password_anterior(usuario, hash_anterior):
         .values_list('id_historial', flat=True)[:MAX_HISTORIAL_PASSWORD]
     )
     historial.exclude(id_historial__in=conservar).delete()
-
 
 class NoReutilizarPasswordValidator:
     """Validador para AUTH_PASSWORD_VALIDATORS. Solo actúa sobre usuarios ya existentes."""

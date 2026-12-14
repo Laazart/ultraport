@@ -12,13 +12,11 @@ from .texto import normalizar_texto
 
 migracion_0012 = import_module('usuarios.migrations.0012_usuario_nombre_busqueda')
 
-
 def nuevo_usuario(cuerpo_rut, nombres, apellidos, rol=Roles.TRABAJADOR):
     return Usuario.objects.create_user(
         f'u{cuerpo_rut}@test.cl', rut_valido(cuerpo_rut), nombres, apellidos, PASSWORD,
         id_rol=Rol.objects.get(pk=rol),
     )
-
 
 class NormalizarTextoTests(SimpleTestCase):
     def test_quita_tildes_y_mayusculas(self):
@@ -41,7 +39,6 @@ class NormalizarTextoTests(SimpleTestCase):
         for texto in ('María José Núñez', 'ÑANDÚ  Pérez', 'Müller'):
             with self.subTest(texto=texto):
                 self.assertEqual(migracion_0012._normalizar(texto), normalizar_texto(texto))
-
 
 class BusquedaNormalizadaTests(APITestCase):
     def setUp(self):
@@ -91,7 +88,6 @@ class BusquedaNormalizadaTests(APITestCase):
         for termino in ('10000013-k', '10.000.013-K', '013-k'):
             with self.subTest(termino=termino):
                 self.assertIn(self.con_k.pk, self._buscar(termino))
-
 
 class CampoNombreBusquedaTests(APITestCase):
     def setUp(self):

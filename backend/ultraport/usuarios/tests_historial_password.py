@@ -16,14 +16,12 @@ RESTABLECER_URL = '/api/restablecer-password/'
 # Pasan los validadores de Django (largo, comunes, numéricas, parecido al usuario).
 NUEVAS = [f'Muelle-Norte-{n}x' for n in range(1, 8)]
 
-
 class HistorialPasswordTests(APITestCase):
     def setUp(self):
         self.admin = crear_usuario('admin@test.cl', '11111111-1', rol=Roles.ADMINISTRADOR)
         self.usuario = crear_usuario('trabajador@test.cl', '22222222-2')
 
     # --- Flujos ---
-
     def _restablecer(self, password):
         token = crear_token_recuperacion(self.usuario)
         resp = self.client.post(RESTABLECER_URL, {'token': token, 'password': password}, format='json')
@@ -49,7 +47,6 @@ class HistorialPasswordTests(APITestCase):
         self.assertEqual(resp.data['password'], [MENSAJE_PASSWORD_REUTILIZADA])
 
     # --- Rechazos ---
-
     def test_restablecer_rechaza_la_actual_y_no_consume_el_token(self):
         resp, token = self._restablecer(PASSWORD)
         self.assertRechazada(resp)
@@ -80,7 +77,6 @@ class HistorialPasswordTests(APITestCase):
         self.assertEqual(HistorialPassword.objects.filter(id_usuario=self.usuario).count(), antes)
 
     # --- Aceptación ---
-
     def test_acepta_la_sexta_mas_antigua(self):
         # PASSWORD -> NUEVAS[0..5]: el historial queda con NUEVAS[4..0] y PASSWORD sale.
         self._cambiar_varias(NUEVAS[:6])
@@ -93,7 +89,6 @@ class HistorialPasswordTests(APITestCase):
         self.assertEqual(self._editar_como_admin(PASSWORD).status_code, 200)
 
     # --- Historial ---
-
     def test_historial_no_guarda_texto_plano(self):
         usadas = [PASSWORD, *NUEVAS[:3]]
         self._cambiar_varias(NUEVAS[:3])
@@ -130,12 +125,10 @@ class HistorialPasswordTests(APITestCase):
         self.assertEqual(HistorialPassword.objects.filter(id_usuario=usuario).count(), 1)
 
     # --- Validador global (manage.py changepassword y formularios de Django) ---
-
     def test_validador_de_django_rechaza_reutilizacion(self):
         with self.assertRaisesMessage(ValidationError, MENSAJE_PASSWORD_REUTILIZADA):
             validate_password(PASSWORD, self.usuario)
         validate_password(NUEVAS[0], self.usuario)  # una nueva pasa
-
 
 class AdminUsuarioPasswordTests(TestCase):
     """En el admin la contraseña no se edita como texto; solo con el formulario de cambio."""

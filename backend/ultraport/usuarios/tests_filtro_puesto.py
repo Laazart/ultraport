@@ -8,7 +8,6 @@ from .tests import PASSWORD, USUARIOS_URL, contrato_de_tipo, rut_valido
 
 INVALIDOS = ('abc', '0', '-1', '1.5', '²', '99999', '9999999999999999999999')
 
-
 def nuevo_usuario(cuerpo_rut, nombres, apellidos, rol=Roles.TRABAJADOR, puestos=(), contrato=None):
     usuario = Usuario.objects.create_user(
         f'u{cuerpo_rut}@test.cl', rut_valido(cuerpo_rut), nombres, apellidos, PASSWORD,
@@ -17,7 +16,6 @@ def nuevo_usuario(cuerpo_rut, nombres, apellidos, rol=Roles.TRABAJADOR, puestos=
     for puesto in puestos:
         UsuarioPuesto.objects.create(id_usuario=usuario, id_puesto=puesto)
     return usuario
-
 
 class FiltroListadoBase(APITestCase):
     def setUp(self):
@@ -34,7 +32,6 @@ class FiltroListadoBase(APITestCase):
 
     def _ids(self, resp):
         return [u['id_usuario'] for u in resp.data['results']]
-
 
 class FiltroPuestoTests(FiltroListadoBase):
     def setUp(self):
@@ -91,7 +88,6 @@ class FiltroPuestoTests(FiltroListadoBase):
         detalle = self.client.get(f'{USUARIOS_URL}{self.ninguno.pk}/')
         self.assertEqual(detalle.data['puestos'], [])
 
-
 class FiltroPuestoPaginacionTests(FiltroListadoBase):
     def setUp(self):
         super().setUp()
@@ -119,7 +115,6 @@ class FiltroPuestoPaginacionTests(FiltroListadoBase):
     def test_pagina_fuera_de_rango_da_404(self):
         resp = self.client.get(USUARIOS_URL, {'puesto': self.capataz.pk, 'page': 3})
         self.assertEqual(resp.status_code, 404)
-
 
 class FiltroRolTests(FiltroListadoBase):
     def setUp(self):
@@ -163,7 +158,6 @@ class FiltroRolTests(FiltroListadoBase):
                 resp = self.client.get(USUARIOS_URL, {'rol': valor})
                 self.assertEqual(resp.status_code, 400)
                 self.assertIn('rol', resp.data)
-
 
 class FiltroVariosPuestosTests(FiltroListadoBase):
     """?puesto=1&puesto=3: usuarios con AL MENOS UNO de los cargos (unión)."""
@@ -212,7 +206,6 @@ class FiltroVariosPuestosTests(FiltroListadoBase):
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(self._ids(resp), [self.solo_grua.pk])
 
-
 class FiltroVariosPuestosPaginacionTests(FiltroListadoBase):
     def test_paginacion_con_varios_cargos(self):
         con_capataz = [nuevo_usuario(20000000 + n, f'Cap{n:02d}', 'Uno', puestos=[self.capataz])
@@ -234,7 +227,6 @@ class FiltroVariosPuestosPaginacionTests(FiltroListadoBase):
         ids = self._ids(primera) + self._ids(segunda)
         self.assertEqual(len(ids), len(set(ids)))
         self.assertCountEqual(ids, [u.pk for u in con_capataz + con_ambos + con_operador])
-
 
 class FiltroContratoTests(FiltroListadoBase):
     def setUp(self):
@@ -277,7 +269,6 @@ class FiltroContratoTests(FiltroListadoBase):
                 resp = self.client.get(USUARIOS_URL, {'contrato': valor})
                 self.assertEqual(resp.status_code, 400)
                 self.assertIn('contrato', resp.data)
-
 
 class FiltrosCombinadosTests(FiltroListadoBase):
     """Cargos + contrato + búsqueda (+ rol) a la vez."""

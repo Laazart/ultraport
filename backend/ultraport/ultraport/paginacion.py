@@ -1,6 +1,5 @@
 from rest_framework.pagination import PageNumberPagination
 
-
 class PaginacionConTotales(PageNumberPagination):
     """Paginación por ?page=N que agrega `total_paginas` y `pagina` a la respuesta."""
     page_size = 20

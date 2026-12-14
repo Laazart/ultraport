@@ -1,5 +1,4 @@
 from django.urls import path
-
 from .views_horario import HorarioDiaView, HorarioRangoView, HorarioSemanaView
 
 urlpatterns = [

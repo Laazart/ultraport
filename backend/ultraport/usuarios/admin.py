@@ -4,12 +4,10 @@ from django.contrib.auth.forms import BaseUserCreationForm, UserChangeForm
 
 from .models import Usuario, Rol, Contrato, Puesto, TipoLicencia, Maquinaria, UsuarioPuesto, UsuarioLicencia, UsuarioMaquinaria
 
-
 class UsuarioCreacionAdminForm(BaseUserCreationForm):
     class Meta:
         model = Usuario
         fields = ('correo', 'rut', 'nombres', 'apellidos', 'telefono', 'id_rol', 'id_contrato')
-
 
 class UsuarioCambioAdminForm(UserChangeForm):
     """La contraseña se muestra como hash de solo lectura (no editable como texto)."""
@@ -18,7 +16,6 @@ class UsuarioCambioAdminForm(UserChangeForm):
         model = Usuario
         fields = '__all__'
         field_classes = {}
-
 
 @admin.register(Usuario)
 class UsuarioAdmin(UserAdmin):
@@ -49,7 +46,6 @@ class UsuarioAdmin(UserAdmin):
     list_filter = ('id_rol', 'estado', 'is_staff', 'is_superuser', 'is_active')
     search_fields = ('correo', 'rut', 'nombres', 'apellidos')
     ordering = ('apellidos', 'nombres')
-
 
 admin.site.register(Rol)
 admin.site.register(Contrato)

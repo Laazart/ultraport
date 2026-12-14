@@ -1,7 +1,5 @@
 from django.contrib import admin
-
 from .models import RegistroAuditoria
-
 
 @admin.register(RegistroAuditoria)
 class RegistroAuditoriaAdmin(admin.ModelAdmin):

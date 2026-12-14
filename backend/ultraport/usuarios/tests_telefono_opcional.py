@@ -7,7 +7,6 @@ from .tests import PASSWORD, USUARIOS_URL, crear_usuario
 
 INVALIDOS = ('812345678', '9123', '91234567890', 'abc', '9 1234567')
 
-
 class TelefonoOpcionalTests(APITestCase):
     def setUp(self):
         self.admin = crear_usuario('admin@test.cl', '11111111-1', rol=Roles.ADMINISTRADOR)
@@ -27,7 +26,6 @@ class TelefonoOpcionalTests(APITestCase):
         return self.usuario.telefono
 
     # --- Crear ---
-
     def test_crear_sin_telefono(self):
         resp = self._crear()
         self.assertEqual(resp.status_code, 201, resp.data)
@@ -63,7 +61,6 @@ class TelefonoOpcionalTests(APITestCase):
         self.assertFalse(Usuario.objects.filter(correo='ana@test.cl').exists())
 
     # --- Editar ---
-
     def test_editar_sin_enviar_telefono_lo_mantiene(self):
         resp = self.client.patch(self.detalle_url, {'nombres': 'Pedro'}, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)

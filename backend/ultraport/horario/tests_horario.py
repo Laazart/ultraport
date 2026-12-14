@@ -1,9 +1,7 @@
 from datetime import date, time
 from itertools import count
 from unittest.mock import patch
-
 from rest_framework.test import APITestCase
-
 from usuarios.models import Maquinaria, Puesto, Rol, Usuario
 from usuarios.permissions import Roles
 from usuarios.validar_rut import calcular_digito_verificador
@@ -16,11 +14,9 @@ CAMPOS_PRIVADOS = {'rut', 'correo', 'telefono', 'contrato', 'id_contrato', 'id_u
 
 _ruts = count(90000000)
 
-
 def _rut_valido():
     cuerpo = str(next(_ruts))
     return f'{cuerpo}-{calcular_digito_verificador(cuerpo)}'
-
 
 def _claves(dato):
     claves = set()
@@ -32,7 +28,6 @@ def _claves(dato):
             claves |= _claves(valor)
     return claves
 
-
 def _filas(data):
     return [
         trabajador
@@ -41,7 +36,6 @@ def _filas(data):
         for faena in area['faenas']
         for trabajador in faena['trabajadores']
     ]
-
 
 class HorarioDiaTests(APITestCase):
     def setUp(self):

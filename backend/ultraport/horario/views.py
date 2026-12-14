@@ -42,7 +42,6 @@ class MisAvisosView(generics.ListCreateAPIView):
         # El trabajador sale del token, nunca del body.
         serializer.instance = crear_inasistencia(serializer.validated_data, actor=self.request.user)
 
-
 class AvisosListView(generics.ListAPIView):
     serializer_class = NotificacionInasistenciaSerializer
     permission_classes = [IsAuthenticated, TienePermiso]
@@ -54,7 +53,6 @@ class AvisosListView(generics.ListAPIView):
         if estado:
             qs = qs.filter(estado=estado)
         return qs
-
 
 class CambiarEstadoView(APIView):
     permission_classes = [IsAuthenticated, TienePermiso]
@@ -77,7 +75,6 @@ class CambiarEstadoView(APIView):
         data['conflictos'] = [_conflicto(a) for a in conflictos]
         return Response(data, status=status.HTTP_200_OK)
 
-
 def _conflicto(asignacion):
     turno = asignacion.id_turno
     bloque = turno.id_bloque
@@ -96,10 +93,8 @@ def _conflicto(asignacion):
 # Días que ofrece el selector de "Copiar faenas de otro día".
 LIMITE_FECHAS_COPIA = 60
 
-
 def _manana():
     return timezone.localdate() + timedelta(days=1)
-
 
 class MallaViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = MallaSerializer
@@ -200,7 +195,6 @@ class MallaViewSet(viewsets.ReadOnlyModelViewSet):
         malla = publicar_malla(self.get_object(), actor=request.user)
         return Response(MallaSerializer(malla).data)
 
-
 class BloquesView(generics.ListAPIView):
     # Catálogo de horarios: lo usa también el trabajador al avisar una inasistencia.
     serializer_class = BloqueTurnoSerializer
@@ -209,7 +203,6 @@ class BloquesView(generics.ListAPIView):
     pagination_class = None
     queryset = BloqueTurno.objects.order_by('orden_secuencia')
 
-
 class AreasView(generics.ListAPIView):
     """Catálogo de áreas generales (categoría opcional de cada faena)."""
     serializer_class = AreaSerializer
@@ -217,7 +210,6 @@ class AreasView(generics.ListAPIView):
     permiso_requerido = Permisos.PLANIFICAR_TURNOS
     pagination_class = None
     queryset = Area.objects.order_by('id_area')
-
 
 class FaenaViewSet(viewsets.GenericViewSet):
     """Faenas de un turno (bloque) de una malla. También en mallas publicadas."""
@@ -257,7 +249,6 @@ class FaenaViewSet(viewsets.GenericViewSet):
         entrada.is_valid(raise_exception=True)
         ordenadas = mover_faena(self.get_object(), entrada.validated_data['sentido'], actor=request.user)
         return Response(FaenaSerializer(ordenadas, many=True).data)
-
 
 class TurnoViewSet(viewsets.ReadOnlyModelViewSet):
     """Puestos (con cupos) de cada faena; candidatos para cubrirlos."""
@@ -316,7 +307,6 @@ class TurnoViewSet(viewsets.ReadOnlyModelViewSet):
         ]
         return Response(data)
 
-
 class AsignacionViewSet(
     mixins.CreateModelMixin,
     mixins.DestroyModelMixin,
@@ -353,7 +343,6 @@ class AsignacionViewSet(
         resultado = mover_asignacion(asignacion, serializer.validated_data['id_turno'], actor=request.user)
         return Response(AsignacionSerializer(resultado).data)
 
-
 class MallasPublicadasView(APIView):
     permission_classes = [IsAuthenticated, TienePermiso]
     permiso_requerido = Permisos.REPORTES_EXPORTACION
@@ -364,7 +353,6 @@ class MallasPublicadasView(APIView):
             {'id_malla': m.id_malla, 'fecha': m.fecha, 'estado': m.estado}
             for m in mallas
         ])
-
 
 class ReporteMallaView(APIView):
     """
@@ -394,7 +382,6 @@ class ReporteMallaView(APIView):
             return Response(json_malla(malla, bloque, completo=completo))
         generar = xlsx_malla if self.formato == 'xlsx' else pdf_malla
         return generar(malla, bloque, completo=completo)
-
 
 class ReporteInasistenciasView(APIView):
     """

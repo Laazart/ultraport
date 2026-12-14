@@ -1,5 +1,4 @@
 from datetime import timedelta
-
 from django.conf import settings
 from django.db.models import Q
 
@@ -10,7 +9,6 @@ from .models import Asignacion, ESTADOS_ACTIVOS, NotificacionInasistencia
 VENTANA_RACHA_DIAS = 14
 MSG_AVISO_APROBADO = 'Tiene una inasistencia aprobada para este turno.'
 MSG_AVISO_PENDIENTE = 'Tiene un aviso pendiente para este turno.'
-
 
 def avisos_que_cubren(fecha, bloque, estados, usuarios=None):
     """
@@ -28,7 +26,6 @@ def avisos_que_cubren(fecha, bloque, estados, usuarios=None):
             qs = qs.filter(id_usuario__in=usuarios)
     return qs.distinct()
 
-
 def avisos_del_dia(fecha, estados):
     """Avisos (en esos estados) cuyo rango de fechas incluye `fecha`."""
     return (
@@ -36,7 +33,6 @@ def avisos_del_dia(fecha, estados):
         .filter(estado__in=estados, fecha_inicio__lte=fecha)
         .filter(Q(fecha_fin__gte=fecha) | Q(fecha_fin__isnull=True, fecha_inicio=fecha))
     )
-
 
 def coberturas_por_estado(fecha, estados):
     """
@@ -53,7 +49,6 @@ def coberturas_por_estado(fecha, estados):
         actual = cobertura.get(aviso.id_usuario_id, set())
         cobertura[aviso.id_usuario_id] = None if not ids or actual is None else actual | ids
     return coberturas
-
 
 def cubre(cobertura, id_usuario, id_bloque):
     """True si la cobertura (una de coberturas_por_estado) incluye ese turno."""
@@ -75,12 +70,10 @@ def asignaciones_activas(usuario, desde, hasta, excluir_id=None):
         qs = qs.exclude(pk=excluir_id)
     return qs
 
-
 def asignaciones_de_la_semana(usuario, fecha, excluir_id=None):
     lunes = fecha - timedelta(days=fecha.weekday())
     domingo = lunes + timedelta(days=6)
     return list(asignaciones_activas(usuario, lunes, domingo, excluir_id))
-
 
 def horas_de_la_semana(usuario, fecha, excluir_id=None):
     return sum(
@@ -132,7 +125,6 @@ def validar_competencias(usuario, turno):
         errores.append(f'No tiene licencia vigente: {licencia_requerida.nombre_licencia}.')
 
     return errores
-
 
 def validar_asignacion(usuario, turno, excluir_id=None):
     fecha = turno.id_malla.fecha
@@ -198,7 +190,6 @@ def validar_asignacion(usuario, turno, excluir_id=None):
 
     return errores
 
-
 def evaluar_candidatos(turno):
     """
     Trabajadores activos con el puesto del turno (excepto los ya asignados a él),
@@ -234,7 +225,6 @@ def evaluar_candidatos(turno):
         e[0].nombres,
     ))
     return evaluados
-
 
 def candidatos_para_turno(turno):
     """[(horas_semana, usuario)] de los trabajadores asignables, por horas y apellido."""

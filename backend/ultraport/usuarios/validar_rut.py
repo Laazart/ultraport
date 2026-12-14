@@ -39,7 +39,6 @@ def calcular_digito_verificador(cuerpo):
         return 'K'
     return str(dv_numerico)
 
-
 def normalizar_rut(rut):
     
     cuerpo, digito_verificador = separar_cuerpo_y_dv(rut)

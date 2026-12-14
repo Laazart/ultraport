@@ -1,11 +1,9 @@
 from rest_framework import serializers
-
 from .acciones import ACCIONES, ENTIDADES
 from .models import RegistroAuditoria
 
 _ACCIONES = {valor for valor, _ in ACCIONES}
 _ENTIDADES = {valor for valor, _ in ENTIDADES}
-
 
 class RegistroAuditoriaSerializer(serializers.ModelSerializer):
     actor = serializers.SerializerMethodField()
@@ -28,7 +26,6 @@ class RegistroAuditoriaSerializer(serializers.ModelSerializer):
             'nombre': f'{actor.nombres} {actor.apellidos}',
             'rol': actor.id_rol.nombre_rol if actor.id_rol_id else None,
         }
-
 
 class FiltroAuditoriaSerializer(serializers.Serializer):
     desde = serializers.DateField(required=False, help_text='Fecha inicial (inclusive, hora local).')

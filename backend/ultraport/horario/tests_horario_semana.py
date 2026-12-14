@@ -3,9 +3,7 @@ import json
 from datetime import date, time, timedelta
 from itertools import count
 from unittest.mock import patch
-
 from rest_framework.test import APITestCase
-
 from usuarios.models import Maquinaria, Puesto, Rol, Usuario
 from usuarios.permissions import Roles
 from usuarios.validar_rut import calcular_digito_verificador
@@ -20,15 +18,12 @@ SEMANA_VACIA = [[] for _ in range(7)]
 
 _ruts = count(91000000)
 
-
 def _rut_valido():
     cuerpo = str(next(_ruts))
     return f'{cuerpo}-{calcular_digito_verificador(cuerpo)}'
 
-
 def _dia(n):
     return LUNES + timedelta(days=n)
-
 
 def _claves(dato):
     claves = set()
@@ -40,20 +35,16 @@ def _claves(dato):
             claves |= _claves(valor)
     return claves
 
-
 def _grupos(data):
     return {g['funcion']: g for g in data['matriz']}
-
 
 def _fila(data, funcion, usuario):
     filas = [f for f in _grupos(data)[funcion]['trabajadores'] if f['codigo'] == str(usuario.pk)]
     return filas[0] if filas else None
 
-
 def _ordenes(fila):
     """Orden de bloque de cada ticket, por día ([[1, 3], [], ...])."""
     return [[t['orden'] for t in dia] for dia in fila['turnos']]
-
 
 class HorarioBase:
     """setUp y helpers compartidos con tests_horario_rango (sin tests propios)."""
@@ -76,7 +67,6 @@ class HorarioBase:
         self.otro = self._usuario('otro', Roles.TRABAJADOR)
 
     # ------------------------------------------------------------ helpers
-
     def _bloque(self, orden, nombre, inicio, termino):
         bloque, _ = BloqueTurno.objects.update_or_create(
             orden_secuencia=orden,
@@ -103,7 +93,6 @@ class HorarioBase:
     def _get(self, usuario, desde=LUNES):
         self.client.force_authenticate(usuario)
         return self.client.get(URL, {'desde': desde.isoformat()})
-
 
 class HorarioSemanaTests(HorarioBase, APITestCase):
     # ------------------------------------------------------------ 1. rango y acceso
@@ -132,7 +121,6 @@ class HorarioSemanaTests(HorarioBase, APITestCase):
         self.assertEqual(self._get(self._usuario('sinrol')).status_code, 403)
 
     # ------------------------------------------------------------ 2. turnos y descansos
-
     def test_semana_del_trabajador_con_turnos_y_descansos(self):
         mallas = [self._malla(_dia(i)) for i in range(6)]  # domingo sin malla
         self._asignar(self._turno(mallas[0], self.bloque1), self.trabajador)
@@ -162,7 +150,6 @@ class HorarioSemanaTests(HorarioBase, APITestCase):
         self.assertTrue(all(d['sale_de_nocturno'] is None for d in data['mis_dias']))
 
     # ------------------------------------------------------------ 3. nocturno
-
     def test_nocturno_del_domingo_cruza_a_la_semana_siguiente(self):
         domingo = self._malla(_dia(6))
         self._malla(_dia(7))  # lunes siguiente publicado, sin turno
@@ -183,7 +170,6 @@ class HorarioSemanaTests(HorarioBase, APITestCase):
         self.assertTrue(all(d['turnos'] == [] for d in siguiente))
 
     # ------------------------------------------------------------ 4. malla no publicada
-
     def test_malla_no_publicada(self):
         lunes = self._malla(_dia(0))
         martes = self._malla(_dia(1), publicada=False)
@@ -206,7 +192,6 @@ class HorarioSemanaTests(HorarioBase, APITestCase):
         self.assertEqual(_ordenes(_fila(data, 'Capataz', self.trabajador))[:2], [[1], [1]])
 
     # ------------------------------------------------------------ 5. privacidad
-
     def test_trabajador_no_ve_datos_ajenos(self):
         malla = self._malla(_dia(0))
         turno = self._turno(malla, self.bloque1)
@@ -234,7 +219,6 @@ class HorarioSemanaTests(HorarioBase, APITestCase):
                 self.assertNotIn(self.trabajador.correo, json.dumps(cuerpo))
 
     # ------------------------------------------------------------ 6. matriz
-
     def test_matriz_agrupada_por_funcion(self):
         lunes, martes = self._malla(_dia(0)), self._malla(_dia(1))
         self._asignar(self._turno(lunes, self.bloque1), self.trabajador)
@@ -270,7 +254,6 @@ class HorarioSemanaTests(HorarioBase, APITestCase):
         self.assertNotIn(str(reemplazado.pk), con_turnos)
 
     # ------------------------------------------------------------ 8. sin turnos
-
     def test_grupo_sin_turnos_incluye_activos_y_excluye_inactivos(self):
         self._asignar(self._turno(self._malla(_dia(0)), self.bloque1), self.trabajador)
         libre = self._usuario('libre', Roles.TRABAJADOR)
@@ -309,7 +292,6 @@ class HorarioSemanaTests(HorarioBase, APITestCase):
         self.assertNotIn(SIN_TURNOS, [g['funcion'] for g in self._get(self.encargado).data['matriz']])
 
     # ------------------------------------------------------------ 7. consultas
-
     def test_cantidad_de_consultas_constante(self):
         mallas = [self._malla(_dia(i)) for i in range(7)]
         turnos = [self._turno(m, self.bloque1) for m in mallas]

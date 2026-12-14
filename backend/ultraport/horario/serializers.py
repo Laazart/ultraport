@@ -2,29 +2,24 @@ from rest_framework import serializers
 from .models import Area, NotificacionInasistencia, BloqueTurno, Faena, Malla, Turno, Asignacion, ESTADOS_ACTIVOS
 from usuarios.models import Maquinaria, Puesto, TipoLicencia
 from .reglas import coberturas_por_estado, cubre
-
 from usuarios.models import Usuario
 
 EXTENSIONES_ADJUNTO = ('.jpg', '.jpeg', '.png', '.pdf')
 TAMANO_MAX_ADJUNTO = 5 * 1024 * 1024
 MENSAJE_ADJUNTO_OBLIGATORIO = 'Debes adjuntar un respaldo (JPG, PNG o PDF).'
 
-
 def horario_de(bloque):
     """'08:00 – 15:30' (+1 día si cruza medianoche)."""
     texto = f'{bloque.hora_inicio:%H:%M} – {bloque.hora_termino:%H:%M}'
     return f'{texto} (+1 día)' if bloque.es_nocturno else texto
 
-
 def nombre_turno(bloque):
     return f'{bloque.orden_secuencia}° turno'
-
 
 def texto_turnos_aviso(aviso):
     """'1°, 3°' o 'Todo el día' (aviso sin turnos)."""
     ordenes = sorted(b.orden_secuencia for b in aviso.bloques.all())
     return ', '.join(f'{o}°' for o in ordenes) if ordenes else 'Todo el día'
-
 
 class NotificacionInasistenciaSerializer(serializers.ModelSerializer):
     usuario = serializers.SerializerMethodField()
@@ -99,7 +94,6 @@ class NotificacionInasistenciaSerializer(serializers.ModelSerializer):
             )
         return attrs
 
-
 class CambiarEstadoSerializer(serializers.Serializer):
     estado = serializers.ChoiceField(choices=NotificacionInasistencia.ESTADOS)
 
@@ -107,7 +101,6 @@ class BloqueTurnoSerializer(serializers.ModelSerializer):
     class Meta:
         model = BloqueTurno
         fields = ['id_bloque', 'nombre_bloque', 'hora_inicio', 'hora_termino', 'orden_secuencia']
-
 
 class AsignacionSerializer(serializers.ModelSerializer):
     usuario_nombre = serializers.SerializerMethodField()
@@ -170,13 +163,11 @@ class AsignacionSerializer(serializers.ModelSerializer):
 
 CLAVE_AVISOS_POR_MALLA = '_avisos_por_malla'
 
-
 def coberturas_de_malla(malla):
     """{estado: cobertura} de avisos aprobados y pendientes del día: una consulta por malla."""
     return coberturas_por_estado(
         malla.fecha, [NotificacionInasistencia.APROBADO, NotificacionInasistencia.PENDIENTE],
     )
-
 
 class TurnoSerializer(serializers.ModelSerializer):
     bloque = BloqueTurnoSerializer(source='id_bloque', read_only=True)
@@ -220,7 +211,6 @@ class AreaSerializer(serializers.ModelSerializer):
         model = Area
         fields = ['id_area', 'nombre_area']
 
-
 class FaenaSerializer(serializers.ModelSerializer):
     area = serializers.CharField(source='id_area.nombre_area', read_only=True, allow_null=True)
 
@@ -228,7 +218,6 @@ class FaenaSerializer(serializers.ModelSerializer):
         model = Faena
         fields = ['id_faena', 'id_malla', 'id_bloque', 'nombre', 'id_area', 'area', 'orden']
         read_only_fields = fields
-
 
 # Entradas de la edición de faenas y puestos. El nombre y los cupos los valida
 # el servicio (mensajes en español y reglas de unicidad).
@@ -241,17 +230,14 @@ class CrearFaenaSerializer(serializers.Serializer):
         queryset=Area.objects.all(), required=False, allow_null=True,
     )
 
-
 class EditarFaenaSerializer(serializers.Serializer):
     nombre = serializers.CharField(allow_blank=True, max_length=200, required=False)
     id_area = serializers.PrimaryKeyRelatedField(
         queryset=Area.objects.all(), required=False, allow_null=True,
     )
 
-
 class MoverFaenaSerializer(serializers.Serializer):
     sentido = serializers.IntegerField()
-
 
 class AgregarPuestoSerializer(serializers.Serializer):
     id_faena = serializers.PrimaryKeyRelatedField(queryset=Faena.objects.all())
@@ -264,10 +250,8 @@ class AgregarPuestoSerializer(serializers.Serializer):
         queryset=TipoLicencia.objects.all(), required=False, allow_null=True,
     )
 
-
 class CambiarCuposSerializer(serializers.Serializer):
     cupos = serializers.IntegerField()
-
 
 class MallaSerializer(serializers.ModelSerializer):
     turnos = TurnoSerializer(many=True, read_only=True)
@@ -286,7 +270,6 @@ class MallaSerializer(serializers.ModelSerializer):
         model = Malla
         fields = ['id_malla', 'fecha', 'estado', 'faenas', 'turnos']
 
-
 class MallaCalendarioSerializer(serializers.ModelSerializer):
     """Solo lo que pinta el calendario de gestión: fecha y estado, sin turnos."""
 
@@ -294,14 +277,11 @@ class MallaCalendarioSerializer(serializers.ModelSerializer):
         model = Malla
         fields = ['id_malla', 'fecha', 'estado']
 
-
 class CopiarFaenasSerializer(serializers.Serializer):
     fecha_origen = serializers.DateField(help_text='Día cuya malla se copia.')
 
-
 class ReemplazarAsignacionSerializer(serializers.Serializer):
     id_usuario = serializers.PrimaryKeyRelatedField(queryset=Usuario.objects.all())
-
 
 class MoverAsignacionSerializer(serializers.Serializer):
     id_turno = serializers.PrimaryKeyRelatedField(

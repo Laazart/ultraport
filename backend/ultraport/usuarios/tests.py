@@ -18,7 +18,6 @@ RECUPERAR_URL = '/api/recuperar-password/'
 USUARIOS_URL = '/api/usuarios/'
 PASSWORD = 'clave-segura-123'
 
-
 def contrato_de_tipo(tipo, **valores):
     """
     Contrato del tipo dado con las condiciones indicadas.
@@ -36,11 +35,9 @@ def contrato_de_tipo(tipo, **valores):
     contrato, _ = Contrato.objects.update_or_create(tipo=tipo, defaults=datos)
     return contrato
 
-
 def crear_usuario(correo, rut, rol=Roles.TRABAJADOR, **extra):
     return Usuario.objects.create_user(
         correo, rut, 'Juan', 'Pérez', PASSWORD, id_rol=Rol.objects.get(pk=rol), **extra)
-
 
 class LoginTests(APITestCase):
     """RF-01, RF-02 y RF-04."""
@@ -112,7 +109,6 @@ class LoginTests(APITestCase):
                 self.assertNotIn('access', resp.data)
         self.assertEqual(len({str(resp.data) for resp in casos.values()}), 1)
 
-
 class NormalizacionRutTests(APITestCase):
     def setUp(self):
         self.planificador = crear_usuario('plan@test.cl', '11111111-1', Roles.PLANIFICADOR)
@@ -141,7 +137,6 @@ class NormalizacionRutTests(APITestCase):
         resp = self._crear('12.345.678-9', 'ana@test.cl')
         self.assertEqual(resp.status_code, 400)
         self.assertIn('rut', resp.data)
-
 
 class DesactivarUsuarioTests(APITestCase):
 
@@ -189,7 +184,6 @@ class DesactivarUsuarioTests(APITestCase):
         trabajador.refresh_from_db()
         self.assertFalse(trabajador.is_active)
 
-
 @patch('usuarios.views.enviar_correo_recuperacion')
 class SolicitarRecuperacionTests(APITestCase):
 
@@ -234,7 +228,6 @@ class SolicitarRecuperacionTests(APITestCase):
         self.assertIn('identificador', resp.data)
         enviar.assert_not_called()
 
-
 class ListadoUsuariosTests(APITestCase):
     def setUp(self):
         contrato = contrato_de_tipo('cppt', horas_semanales_pactadas=45)
@@ -263,11 +256,9 @@ class ListadoUsuariosTests(APITestCase):
         self.client.force_authenticate(self.con_contrato)
         self.assertEqual(self.client.get(USUARIOS_URL).status_code, 403)
 
-
 def rut_valido(cuerpo):
     cuerpo = str(cuerpo)
     return f'{cuerpo}-{calcular_digito_verificador(cuerpo)}'
-
 
 class PaginacionUsuariosTests(APITestCase):
     """Listado paginado (20 por página) con búsqueda por nombre o RUT."""
@@ -351,7 +342,6 @@ class PaginacionUsuariosTests(APITestCase):
         resp = self.client.get(f'{USUARIOS_URL}{ana.pk}/', {'search': 'otro'})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data['correo'], 'ana@test.cl')
-
 
 class EnlaceRecuperacionTests(SimpleTestCase):
     """El enlace del correo debe apuntar a la ruta /resetear-password del frontend (main.jsx),

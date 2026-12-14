@@ -2,9 +2,7 @@
 vistas de semana, mes y rango personalizado."""
 import json
 from datetime import date, time, timedelta
-
 from rest_framework.test import APITestCase
-
 from .consultas_horario import SIN_TURNOS
 from .models import Malla
 from .serializers_horario import MAX_DIAS_RANGO
@@ -16,10 +14,8 @@ INICIO_MES = date(2026, 12, 1)
 FIN_MES = date(2026, 12, 31)
 CAMPOS_TICKET = {'id_bloque', 'orden', 'faena', 'area', 'maquina'}
 
-
 def _iso(fecha):
     return fecha.isoformat()
-
 
 class HorarioRangoTests(HorarioBase, APITestCase):
 
@@ -36,7 +32,6 @@ class HorarioRangoTests(HorarioBase, APITestCase):
         return INICIO_MES + timedelta(days=n)
 
     # ------------------------------------------------------------ 1. rango y límites
-
     def test_mes_completo_devuelve_cada_dia(self):
         resp = self._rango(self.trabajador, INICIO_MES, FIN_MES)
         self.assertEqual(resp.status_code, 200)
@@ -95,7 +90,6 @@ class HorarioRangoTests(HorarioBase, APITestCase):
                 self.assertEqual(json.loads(json.dumps(semana)), json.loads(json.dumps(rango)))
 
     # ------------------------------------------------------------ 2. nocturno en el borde
-
     def test_nocturno_del_dia_previo_se_ve_como_salida_del_primer_dia(self):
         previo = self._malla(INICIO_MES - timedelta(days=1))
         self._asignar(self._turno(previo, self.bloque3), self.trabajador)
@@ -123,7 +117,6 @@ class HorarioRangoTests(HorarioBase, APITestCase):
         self.assertEqual(_ordenes(_fila(data, 'Capataz', self.trabajador))[-1], [3])
 
     # ------------------------------------------------------------ 3. borradores
-
     def test_borrador_solo_para_quien_planifica(self):
         publicada = self._malla(INICIO_MES)
         borrador = self._malla(self._dia_mes(1), publicada=False)
@@ -154,7 +147,6 @@ class HorarioRangoTests(HorarioBase, APITestCase):
         self.assertIn(str(self.trabajador.pk), codigos)
 
     # ------------------------------------------------------------ 4. privacidad
-
     def test_trabajador_solo_ve_lo_suyo(self):
         malla = self._malla(self._dia_mes(2))
         turno = self._turno(malla, self.bloque1)
@@ -178,7 +170,6 @@ class HorarioRangoTests(HorarioBase, APITestCase):
                 self.assertNotIn(self.trabajador.telefono, json.dumps(data, default=str))
 
     # ------------------------------------------------------------ 5. tickets
-
     def test_formato_del_ticket(self):
         malla = self._malla(self._dia_mes(3))
         self._asignar(self._turno(malla, self.bloque3, area=self.almacenes), self.trabajador)
@@ -215,7 +206,6 @@ class HorarioRangoTests(HorarioBase, APITestCase):
                          ('23:00', '06:30', True))
 
     # ------------------------------------------------------------ 6. consultas
-
     def test_consultas_fijas_con_31_dias(self):
         mallas = [self._malla(self._dia_mes(i)) for i in range(31)]
         turnos = [self._turno(m, self.bloque1) for m in mallas]

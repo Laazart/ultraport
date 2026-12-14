@@ -6,7 +6,6 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 from usuarios.models import Usuario, Puesto, TipoLicencia, Maquinaria
 
-
 class NotificacionInasistencia(models.Model):
     PENDIENTE = 'pendiente'
     APROBADO = 'aprobado'
@@ -52,9 +51,7 @@ class NotificacionInasistencia(models.Model):
     def fecha_hasta(self):
         return self.fecha_fin or self.fecha_inicio
 
-
 ESTADOS_ACTIVOS = ['borrador', 'confirmado']
-
 
 class BloqueTurno(models.Model):
     id_bloque = models.AutoField(primary_key=True)
@@ -83,7 +80,6 @@ class BloqueTurno(models.Model):
     def duracion_horas(self):
         inicio, fin = self.intervalo(date(2000, 1, 1))
         return (fin - inicio).total_seconds() / 3600
-
 
 class Malla(models.Model):
     class Estados(models.TextChoices):
@@ -117,7 +113,6 @@ class Area(models.Model):
     def __str__(self):
         return self.nombre_area
 
-
 class Faena(models.Model):
     """
     Lugar de trabajo de un turno (bloque) de una malla, con el nombre que da la
@@ -143,10 +138,8 @@ class Faena(models.Model):
     def __str__(self):
         return f'{self.nombre} ({self.id_malla_id}/{self.id_bloque_id})'
 
-
 class FaenaInconsistente(ValueError):
     """El turno no coincide con la malla o el bloque de su faena."""
-
 
 class Turno(models.Model):
     id_turno = models.AutoField(primary_key=True)
@@ -187,7 +180,6 @@ class Turno(models.Model):
                 'El turno debe tener la misma malla y el mismo bloque que su faena.'
             )
         super().save(*args, **kwargs)
-
 
 class Asignacion(models.Model):
     class Estados(models.TextChoices):

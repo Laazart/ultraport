@@ -23,15 +23,12 @@ from .fabricas_test import faena_de, turno_de
 FECHA = date(2026, 11, 20)
 _ruts = count(80000000)
 
-
 def _rut():
     cuerpo = str(next(_ruts))
     return f'{cuerpo}-{calcular_digito_verificador(cuerpo)}'
 
-
 def _sin_compresion():
     return mock.patch('reportlab.rl_config.pageCompression', 0)
-
 
 def _textos_xlsx(resp):
     hoja = load_workbook(BytesIO(resp.content)).active
@@ -40,11 +37,9 @@ def _textos_xlsx(resp):
         for fila in hoja.iter_rows(values_only=True) for v in fila
     ]
 
-
 def _encabezado_xlsx(resp):
     hoja = load_workbook(BytesIO(resp.content)).active
     return [c for c in next(hoja.iter_rows(min_row=4, max_row=4, values_only=True)) if c]
-
 
 class _BaseReportes(APITestCase):
     def setUp(self):
@@ -63,7 +58,6 @@ class _BaseReportes(APITestCase):
     def _get(self, usuario, url, **params):
         self.client.force_authenticate(usuario)
         return self.client.get(url, params)
-
 
 class ReporteMallaTests(_BaseReportes):
     """RF-19 y privacidad de la exportación descargable por un trabajador."""
@@ -208,7 +202,6 @@ class ReporteMallaTests(_BaseReportes):
         # El administrador sigue sin poder planificar.
         self.assertEqual(self._get(self.admin, '/api/mallas/').status_code, 403)
 
-
 class VistaPreviaMallaTests(_BaseReportes):
     """RF-19: vista previa en pantalla con los mismos datos que el PDF y el Excel."""
 
@@ -266,7 +259,6 @@ class VistaPreviaMallaTests(_BaseReportes):
         ]
 
     # ---------------------------------------------------------------- misma fuente
-
     def test_json_coincide_con_las_filas_del_excel(self):
         for bloque in (None, 'primer_turno', 'segundo_turno'):
             with self.subTest(bloque=bloque):
@@ -311,7 +303,6 @@ class VistaPreviaMallaTests(_BaseReportes):
         self.assertEqual(vacio['puestos'][0]['trabajadores'], [])
 
     # ---------------------------------------------------------------- resumen
-
     def test_resumen_de_cupos_en_json_pdf_y_excel(self):
         data = self._get(self.encargado, self._url('datos')).data
         self.assertEqual(data['resumen'], {'puestos': 3, 'cupos': 4, 'asignados': 3, 'sin_cubrir': 1})
@@ -331,7 +322,6 @@ class VistaPreviaMallaTests(_BaseReportes):
         self.assertEqual(hoja['A3'].value, 'Puestos: 1 · Cupos: 2 · Asignados: 2 · Sin cubrir: 0')
 
     # ---------------------------------------------------------------- orden
-
     def test_trabajadores_ordenados_por_apellido_sin_importar_tildes(self):
         esperado = ['Zoe Álvarez', 'Carla Muñoz', 'Juan Pérez']
         data = self._get(self.encargado, self._url('datos'), bloque='primer_turno').data
@@ -346,7 +336,6 @@ class VistaPreviaMallaTests(_BaseReportes):
         self.assertEqual(posiciones, sorted(posiciones))
 
     # ---------------------------------------------------------------- permisos y datos personales
-
     def test_encargado_y_admin_ven_rut_y_correo(self):
         for usuario in (self.encargado, self.admin):
             with self.subTest(usuario=usuario.correo):
@@ -379,7 +368,6 @@ class VistaPreviaMallaTests(_BaseReportes):
         self.assertEqual(self.client.get(self._url('datos')).status_code, 401)
 
     # ---------------------------------------------------------------- errores
-
     def test_malla_inexistente_responde_404(self):
         self.assertEqual(self._get(self.encargado, self._url('datos', 999999)).status_code, 404)
 
@@ -398,7 +386,6 @@ class VistaPreviaMallaTests(_BaseReportes):
         data = self._get(self.encargado, self._url('datos'), bloque='').data
         self.assertIsNone(data['bloque'])
         self.assertEqual(len(data['bloques']), 3)
-
 
 class ReporteInasistenciasTests(_BaseReportes):
     """RF-20 (rango de fechas) y RF-21 (reporte descargable)."""
@@ -504,7 +491,6 @@ class ReporteInasistenciasTests(_BaseReportes):
             with self.subTest(url=url):
                 self.assertEqual(self._get(self.trabajador, url, **self.RANGO).status_code, 403)
 
-
 class VistaPreviaInasistenciasTests(_BaseReportes):
     """
     RF-20/RF-21: vista previa en pantalla (JSON) con los mismos datos que el PDF
@@ -541,7 +527,6 @@ class VistaPreviaInasistenciasTests(_BaseReportes):
         ]
 
     # --- Mismos datos en la vista y en los archivos ---
-
     def test_json_trae_los_mismos_registros_que_pdf_y_excel(self):
         todos = ('Dentro del rango', 'Cruza el inicio', 'Un solo dia', 'Rechazado en rango',
                  'Antes del rango', 'Despues del rango', 'Dia suelto previo')
@@ -611,7 +596,6 @@ class VistaPreviaInasistenciasTests(_BaseReportes):
         self.assertEqual(datos['resumen']['total'], 0)
 
     # --- Validación ---
-
     def test_validacion_da_400_en_los_tres_endpoints(self):
         casos = {
             'falta desde': {'hasta': '2026-11-20'},
@@ -634,7 +618,6 @@ class VistaPreviaInasistenciasTests(_BaseReportes):
         self.assertEqual([f['Motivo'] for f in datos['filas']], ['Un solo dia'])
 
     # --- Permisos y datos personales ---
-
     def test_permisos_de_la_vista_previa(self):
         self.assertEqual(self._get(self.trabajador, self.URL_JSON, **self.RANGO).status_code, 403)
         self.assertEqual(self._get(self.admin, self.URL_JSON, **self.RANGO).status_code, 200)
@@ -669,7 +652,6 @@ class VistaPreviaInasistenciasTests(_BaseReportes):
         self.assertIn(self.companero.correo, valores)
 
     # --- Período en los archivos ---
-
     def test_pdf_incluye_periodo_y_resumen(self):
         with _sin_compresion():
             pdf = self._get(self.encargado, self.URL_PDF, **self.RANGO).content
@@ -699,7 +681,6 @@ class VistaPreviaInasistenciasTests(_BaseReportes):
         hoja = load_workbook(BytesIO(resp.content)).active
         self.assertEqual(hoja['A2'].value, 'Período: 10-11-2026 al 20-11-2026 · Estado: Rechazado')
         self.assertTrue(hoja['A3'].value.startswith('Total de avisos: 1'))
-
 
 class BandejaReporteInasistenciasTests(_BaseReportes):
     """

@@ -4,7 +4,6 @@ from django.db import OperationalError
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
-
 class HealthCheckTests(APITestCase):
     def test_responde_200_sin_token(self):
         respuesta = self.client.get(reverse('health'))

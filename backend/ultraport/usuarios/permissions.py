@@ -16,7 +16,6 @@ class Permisos:
     # Registro de auditoría (quién hizo qué y cuándo).
     VER_AUDITORIA = 'auditoria.ver'
 
-
 PERMISOS_POR_ROL = {
     Roles.ADMINISTRADOR: {
         Permisos.USUARIOS_GESTIONAR,
@@ -44,7 +43,6 @@ PERMISOS_POR_ROL = {
 
 def tiene_permiso(usuario, permiso):
     return permiso in PERMISOS_POR_ROL.get(usuario.id_rol_id, set())
-
 
 class TienePermiso(BasePermission):
     message = 'No tienes permiso para realizar esta acción.'

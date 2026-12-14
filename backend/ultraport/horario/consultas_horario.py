@@ -1,7 +1,5 @@
 from datetime import timedelta
-
 from django.utils import timezone
-
 from usuarios.models import Usuario
 from usuarios.permissions import PERMISOS_POR_ROL, Permisos, Roles
 from .models import ESTADOS_ACTIVOS, Asignacion, BloqueTurno, Malla
@@ -24,15 +22,12 @@ _SELECT_ASIGNACION = (
     'id_turno__id_maquinaria_req',
 )
 
-
 def _puede_planificar(usuario):
     return Permisos.PLANIFICAR_TURNOS in PERMISOS_POR_ROL.get(usuario.id_rol_id, set())
-
 
 def _visible(malla, puede_editar):
     """Publicada para todos; un borrador solo para quien puede planificar."""
     return malla is not None and (malla.estado == Malla.Estados.PUBLICADA or puede_editar)
-
 
 def _asignaciones_visibles(malla, puede_editar):
     if not _visible(malla, puede_editar):
@@ -43,7 +38,6 @@ def _asignaciones_visibles(malla, puede_editar):
         .select_related(*_SELECT_ASIGNACION)
     )
 
-
 def _datos_bloque(bloque):
     return {
         'id_bloque': bloque.id_bloque,
@@ -53,20 +47,16 @@ def _datos_bloque(bloque):
         'cruza_medianoche': bloque.es_nocturno,
     }
 
-
 def _area_de(turno):
     """Área general de la faena, o None (la faena se muestra sin encabezado de área)."""
     area = turno.id_faena.id_area
     return area.nombre_area if area else None
 
-
 def _maquina_de(turno):
     return turno.id_maquinaria_req.nombre_maquinaria if turno.id_maquinaria_req else None
 
-
 def _nombre(usuario):
     return f'{usuario.nombres} {usuario.apellidos}'
-
 
 def _mi_turno(turno):
     """Turno propio: horario del bloque + faena, área, función y máquina."""
@@ -78,15 +68,12 @@ def _mi_turno(turno):
         'maquina': _maquina_de(turno),
     }
 
-
 def _orden_area(nombre):
     # Las faenas sin área van al final, después de las agrupadas por área.
     return (nombre is None, (nombre or '').lower())
 
-
 def _orden_turno(turno):
     return (turno['orden'], _orden_area(turno['area']), turno['faena'].lower())
-
 
 def _areas(faenas_por_area):
     """Áreas generales (alfabéticas) y, dentro de cada una, sus faenas en el
@@ -108,7 +95,6 @@ def _areas(faenas_por_area):
         }
         for area in sorted(faenas_por_area, key=_orden_area)
     ]
-
 
 def horario_del_dia(fecha, usuario):
     malla = Malla.objects.filter(fecha=fecha).first()
@@ -159,12 +145,9 @@ def horario_del_dia(fecha, usuario):
         ],
     }
 
-
 # ------------------------------------------------------------------ semana, mes y rango
-
 def lunes_de(fecha):
     return fecha - timedelta(days=fecha.weekday())
-
 
 def _ticket(turno):
     """Turno de la matriz: bloque y faena (la función ya es la fila). Las horas
@@ -177,10 +160,8 @@ def _ticket(turno):
         'maquina': _maquina_de(turno),
     }
 
-
 def _orden_ticket(ticket):
     return (ticket['orden'], ticket['faena'].lower())
-
 
 def _mis_dias(fechas, mallas, asignaciones):
     """Días del trabajador: sus turnos, descansos y salida de nocturno."""
@@ -215,7 +196,6 @@ def _mis_dias(fechas, mallas, asignaciones):
             'sale_de_nocturno': min((t['hora_termino'] for t in nocturnos_previos), default=None),
         })
     return dias
-
 
 def _matriz(fechas, asignaciones, sin_turnos):
     """Filas (función, trabajador) con los tickets de cada día; al final, quienes no tienen turnos."""
@@ -259,7 +239,6 @@ def _matriz(fechas, asignaciones, sin_turnos):
         })
     return grupos
 
-
 def _trabajadores_sin_turnos(con_turnos):
     """Trabajadores activos sin asignaciones visibles en el período (una consulta)."""
     return list(
@@ -269,7 +248,6 @@ def _trabajadores_sin_turnos(con_turnos):
         .only('id_usuario', 'nombres', 'apellidos')
         .order_by('id_usuario')
     )
-
 
 def horario_rango(desde, hasta, usuario):
     """Días de `desde` a `hasta` (inclusive; el límite lo valida la vista).
@@ -325,7 +303,6 @@ def horario_rango(desde, hasta, usuario):
         'mis_dias': mis_dias,
         'matriz': matriz,
     }
-
 
 def horario_semana(desde, usuario):
     """Atajo de `horario_rango`: la semana (lunes a domingo) que contiene `desde`."""

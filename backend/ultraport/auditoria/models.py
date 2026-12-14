@@ -1,9 +1,7 @@
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
-
 from .acciones import ACCIONES, ENTIDADES
-
 
 class RegistroAuditoria(models.Model):
     """Quién hizo qué y cuándo. Se escribe solo con auditoria.services.registrar()."""

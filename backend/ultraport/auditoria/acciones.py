@@ -1,6 +1,5 @@
 """Catálogo de acciones auditadas (valor guardado en BD -> etiqueta legible)."""
 
-
 class Acciones:
     USUARIO_CREAR = 'usuario.crear'
     USUARIO_EDITAR = 'usuario.editar'
@@ -32,7 +31,6 @@ class Acciones:
     INASISTENCIA_CREAR = 'inasistencia.crear'
     INASISTENCIA_ESTADO = 'inasistencia.estado'
 
-
 ACCIONES = [
     (Acciones.USUARIO_CREAR, 'Crear usuario'),
     (Acciones.USUARIO_EDITAR, 'Editar usuario'),
@@ -60,7 +58,6 @@ ACCIONES = [
     (Acciones.INASISTENCIA_ESTADO, 'Cambiar estado de inasistencia'),
 ]
 
-
 class Entidades:
     USUARIO = 'usuario'
     MALLA = 'malla'
@@ -68,7 +65,6 @@ class Entidades:
     TURNO = 'turno'
     ASIGNACION = 'asignacion'
     INASISTENCIA = 'inasistencia'
-
 
 ENTIDADES = [
     (Entidades.USUARIO, 'Usuario'),

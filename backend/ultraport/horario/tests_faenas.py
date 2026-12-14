@@ -1,13 +1,11 @@
 """Faenas por turno (bloque) de cada malla: migración, copia desde otro día y servicios."""
 from datetime import date, timedelta
-
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APITestCase
-
 from usuarios.models import Maquinaria, Puesto, Rol, Usuario, UsuarioPuesto
 from usuarios.permissions import Roles
 from .fabricas_test import faena_de, turno_de
@@ -21,10 +19,8 @@ from .tests_malla import _BaseMalla, _rut_valido
 ANTES = [('horario', '0005_inasistencia_bloques')]
 DESPUES = [('horario', '0006_faenas')]
 
-
 def _texto(exc):
     return str(exc.exception.detail)
-
 
 class MigracionFaenasTests(TransactionTestCase):
     """0006: cada turno queda en una faena por (malla, bloque, área); nada se pierde."""
@@ -114,7 +110,6 @@ class MigracionFaenasTests(TransactionTestCase):
         self.assertIsNone(TurnoH.objects.get(pk=t_sin_area.pk).id_area_id)
         self.assertEqual(TurnoH.objects.get(pk=t_naves_3.pk).id_area_id, 1)
 
-
 class CopiarFaenasTests(_BaseMalla, APITestCase):
     """RF-15: copiar las faenas de otro día en una malla en blanco, sin trabajadores."""
 
@@ -158,7 +153,6 @@ class CopiarFaenasTests(_BaseMalla, APITestCase):
         )
 
     # ---------------------------------------------------------------- copia
-
     def test_copia_faenas_puestos_cupos_y_maquinaria_turno_por_turno(self):
         origen = self._malla_con_faenas(self._dia(5), 'Terminal 1')
         resp = self._copiar(origen.fecha)
@@ -200,7 +194,6 @@ class CopiarFaenasTests(_BaseMalla, APITestCase):
         self.assertTrue(self.destino.faenas.filter(nombre='Terminal futuro').exists())
 
     # ---------------------------------------------------------------- rechazos
-
     def test_destino_con_faenas_400_sin_cambios(self):
         origen = self._malla_con_faenas(self._dia(5), 'Terminal 1')
         faena_de(self.destino, self.segundo, 'Propia')
@@ -242,7 +235,6 @@ class CopiarFaenasTests(_BaseMalla, APITestCase):
         self.assertEqual(self.client.get('/api/mallas/999999/copiar-faenas/').status_code, 404)
 
     # ---------------------------------------------------------------- opciones
-
     def test_opciones_sugiere_la_anterior_mas_cercana_con_faenas(self):
         vieja = self._malla_con_faenas(self._dia(2), 'Terminal viejo')
         anterior = self._malla_con_faenas(self._dia(5), 'Terminal 1')
@@ -266,7 +258,6 @@ class CopiarFaenasTests(_BaseMalla, APITestCase):
         self.assertFalse(self.client.get(self._url()).data['puede_copiar'])
 
     # ---------------------------------------------------------------- permisos
-
     def test_trabajador_y_administrador_reciben_403(self):
         origen = self._malla_con_faenas(self._dia(5), 'Terminal 1')
         admin = Usuario.objects.create_user(
@@ -287,7 +278,6 @@ class CopiarFaenasTests(_BaseMalla, APITestCase):
         self.assertEqual(self._copiar(origen.fecha).status_code, 401)
         self.assertFalse(self.destino.faenas.exists())
 
-
 class ServiciosFaenaTests(_BaseMalla, TestCase):
     def setUp(self):
         self._preparar()
@@ -298,7 +288,6 @@ class ServiciosFaenaTests(_BaseMalla, TestCase):
         return crear_faena(malla or self.malla, bloque or self.primero, nombre, area, actor=self.actor)
 
     # --- crear / editar ---
-
     def test_crear_normaliza_espacios_y_va_al_final(self):
         a = self._crear('  Terminal   1 ', area=self.naves)
         b = self._crear('Buque María')
@@ -348,7 +337,6 @@ class ServiciosFaenaTests(_BaseMalla, TestCase):
         self.assertIn('nombre', ctx.exception.detail)
 
     # --- reordenar ---
-
     def test_mover_faena_intercambia_con_la_vecina(self):
         a, b, c = (self._crear(n) for n in ('A', 'B', 'C'))
         otra = self._crear('X', bloque=self.segundo)
@@ -370,7 +358,6 @@ class ServiciosFaenaTests(_BaseMalla, TestCase):
             mover_faena(a, 2, actor=self.actor)
 
     # --- puestos y cupos ---
-
     def test_agregar_puesto_cupos_y_repetido(self):
         f = self._crear('Terminal 1')
         t = agregar_puesto(f, self.puesto, 4, actor=self.actor)
@@ -399,7 +386,6 @@ class ServiciosFaenaTests(_BaseMalla, TestCase):
         self.assertEqual(a.estado, Asignacion.Estados.CONFIRMADO)
 
     # --- eliminar ---
-
     def test_eliminar_faena_bloqueado_con_asignaciones_activas(self):
         f = self._crear('Terminal 1')
         t = agregar_puesto(f, self.puesto, 3, actor=self.actor)
@@ -438,7 +424,6 @@ class ServiciosFaenaTests(_BaseMalla, TestCase):
         self.assertTrue(Faena.objects.filter(pk=f.pk).exists())
 
     # --- coherencia turno / faena ---
-
     def test_turno_rechaza_faena_de_otra_malla_u_otro_bloque(self):
         f = self._crear('Terminal 1')
         otra_malla = self._malla(date(2030, 2, 9))
@@ -450,7 +435,6 @@ class ServiciosFaenaTests(_BaseMalla, TestCase):
         self.assertEqual((t.id_malla_id, t.id_bloque_id), (self.malla.pk, self.primero.pk))
 
     # --- mover entre faenas ---
-
     def test_mover_asignacion_entre_faenas_del_mismo_bloque(self):
         origen = agregar_puesto(self._crear('Terminal 1'), self.puesto, 2, actor=self.actor)
         destino = agregar_puesto(self._crear('Buque María'), self.puesto, 2, actor=self.actor)
@@ -464,7 +448,6 @@ class ServiciosFaenaTests(_BaseMalla, TestCase):
         a = self._asignacion(origen, self._trabajador())
         movida = mover_asignacion(a, destino, actor=self.actor)
         self.assertEqual(movida.id_turno.id_faena.nombre, 'Tracto')
-
 
 class FaenasApiTests(_BaseMalla, APITestCase):
     """CRUD de faenas y puestos por API (permiso de planificar)."""

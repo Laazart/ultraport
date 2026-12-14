@@ -33,15 +33,12 @@ MSG_LICENCIA = 'licencia vigente'
 _ruts = count(70000000)
 _apellidos = count(1)
 
-
 def _rut_valido():
     cuerpo = str(next(_ruts))
     return f'{cuerpo}-{calcular_digito_verificador(cuerpo)}'
 
-
 def _dia(n):
     return LUNES + timedelta(days=n)
-
 
 class _BaseMalla:
     """Helpers compartidos por los tests de servicios y de API."""
@@ -102,7 +99,6 @@ class _BaseMalla:
         texto = str(ctx.exception.detail)
         self.assertIn(fragmento, texto)
 
-
 class AsignarYQuitarTests(_BaseMalla, TestCase):
     def setUp(self):
         self._preparar()
@@ -144,7 +140,6 @@ class AsignarYQuitarTests(_BaseMalla, TestCase):
         a.refresh_from_db()
         self.assertEqual(a.estado, Asignacion.Estados.REEMPLAZADO)
         self.assertEqual(TurnoSerializer(turno).data['asignaciones'], [])
-
 
 class MoverTests(_BaseMalla, TestCase):
     def setUp(self):
@@ -212,7 +207,6 @@ class MoverTests(_BaseMalla, TestCase):
         with self.assertRaises(ValidationError):
             mover_asignacion(a, otra, actor=self.actor)
 
-
 class AutocompletarTests(_BaseMalla, TestCase):
     def setUp(self):
         self._preparar()
@@ -266,7 +260,6 @@ class AutocompletarTests(_BaseMalla, TestCase):
         self.assertEqual(len(creadas), 1)
         self.assertEqual(creadas[0].estado, Asignacion.Estados.CONFIRMADO)
 
-
 class PublicarTests(_BaseMalla, TestCase):
     def setUp(self):
         self._preparar()
@@ -291,7 +284,6 @@ class PublicarTests(_BaseMalla, TestCase):
         publicar_malla(malla, actor=self.actor)
         with self.assertRaises(ValidationError):
             publicar_malla(malla, actor=self.actor)
-
 
 class MallaApiTests(_BaseMalla, APITestCase):
     def setUp(self):
@@ -382,7 +374,6 @@ class MallaApiTests(_BaseMalla, APITestCase):
         self.assertEqual(self.client.get(f'/api/turnos/{turno.pk}/candidatos/').status_code, 403)
         resp = self.client.post(f'/api/asignaciones/{a.pk}/mover/', {'id_turno': turno.pk}, format='json')
         self.assertEqual(resp.status_code, 403)
-
 
 class IniciarDiaApiTests(_BaseMalla, APITestCase):
     """RF-15 y RF-16: la malla del día parte en blanco, con sus tres turnos para elegir."""
@@ -482,7 +473,6 @@ class IniciarDiaApiTests(_BaseMalla, APITestCase):
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get('/api/bloques/').status_code, 401)
 
-
 class ListarMallasFiltroApiTests(_BaseMalla, APITestCase):
     """Listado de mallas con filtros opcionales ?desde=&hasta=."""
 
@@ -541,7 +531,6 @@ class ListarMallasFiltroApiTests(_BaseMalla, APITestCase):
         resp = self.client.get(f'{self.URL}{malla.id_malla}/', {'desde': _dia(5).isoformat()})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data['id_malla'], malla.id_malla)
-
 
 class CalendarioMallasApiTests(_BaseMalla, APITestCase):
     """RF-14: GET /api/mallas/calendario/?desde=&hasta= (fecha y estado, máx. 62 días)."""
@@ -618,7 +607,6 @@ class CalendarioMallasApiTests(_BaseMalla, APITestCase):
             self.assertEqual(self._get(_dia(0), _dia(6)).status_code, 403)
         self.client.force_authenticate(None)
         self.assertEqual(self._get(_dia(0), _dia(6)).status_code, 401)
-
 
 class AvisosEnMallaApiTests(_BaseMalla, APITestCase):
     """Avisos por turno: advertencia de pendientes en candidatos y marca en la malla."""
@@ -707,7 +695,6 @@ class AvisosEnMallaApiTests(_BaseMalla, APITestCase):
         self._inasistencia(t2, _dia(6))
         resp = self.client.get(f'/api/mallas/{otra.pk}/')
         self.assertFalse(resp.data['turnos'][0]['asignaciones'][0]['aviso_aprobado'])
-
 
 class AvisoPendienteEnMallaApiTests(_BaseMalla, APITestCase):
     """Marca de aviso PENDIENTE en la malla (ámbar); el aprobado tiene prioridad."""

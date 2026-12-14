@@ -14,10 +14,8 @@ from .fabricas_test import turno_de
 URL = '/api/inasistencias/'
 MIS_AVISOS_URL = '/api/inasistencias/mis-avisos/'
 
-
 def _adjunto(nombre='licencia.pdf'):
     return SimpleUploadedFile(nombre, b'%PDF-1.4', content_type='application/pdf')
-
 
 @override_settings(MEDIA_ROOT='test_media')
 class NotificacionInasistenciaTests(APITestCase):
@@ -154,7 +152,6 @@ class NotificacionInasistenciaTests(APITestCase):
         resp = self.client.patch(f'{URL}{aviso.id_notificacion}/estado/', {'estado': 'aprobado'}, format='json')
         self.assertEqual(resp.status_code, 403)
 
-
 @override_settings(MEDIA_ROOT='test_media')
 class AvisosPorTurnoApiTests(APITestCase):
     """El aviso indica qué turnos falta; sin turnos = todo el día."""
@@ -209,7 +206,6 @@ class AvisosPorTurnoApiTests(APITestCase):
         self.assertEqual(aviso['turnos'], [])
 
     # --- conflictos al aprobar ---
-
     def _asignado(self, fecha, bloque, usuario=None, publicada=True):
         estado = Malla.Estados.PUBLICADA if publicada else Malla.Estados.BORRADOR
         malla, _ = Malla.objects.get_or_create(fecha=fecha, defaults={'estado': estado})
@@ -278,7 +274,6 @@ class AvisosPorTurnoApiTests(APITestCase):
         resp = self._cambiar(self._aviso(date(2026, 12, 10)), 'rechazado')
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data['conflictos'], [])
-
 
 class GuardaMigracionIdTurnoTests(SimpleTestCase):
     """La migración 0005 no elimina id_turno si algún aviso tiene un valor."""

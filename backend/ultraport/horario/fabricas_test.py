@@ -4,7 +4,6 @@ from .models import Faena, Turno
 FAENA_POR_DEFECTO = 'General'
 ORDEN_SIN_AREA = 99
 
-
 def faena_de(malla, bloque, nombre=None, area=None, orden=None):
     """La faena (malla, bloque, nombre); la crea si no existe."""
     nombre = nombre or (area.nombre_area if area else FAENA_POR_DEFECTO)
@@ -14,7 +13,6 @@ def faena_de(malla, bloque, nombre=None, area=None, orden=None):
         id_malla=malla, id_bloque=bloque, nombre=nombre,
         defaults={'id_area': area, 'orden': orden},
     )[0]
-
 
 def turno_de(malla, bloque, puesto, faena=None, area=None, cupos=1, **extra):
     """

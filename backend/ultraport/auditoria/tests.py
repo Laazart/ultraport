@@ -25,10 +25,8 @@ from .services import registrar, sanear_detalle
 
 MOTIVO_SENSIBLE = 'Diagnóstico: hernia lumbar L4-L5'
 
-
 def _texto_detalles():
     return json.dumps(list(RegistroAuditoria.objects.values_list('detalle', flat=True)), ensure_ascii=False)
-
 
 class RegistrarTests(SimpleTestCase):
     def test_fuera_de_una_transaccion_falla(self):
@@ -74,13 +72,11 @@ class _BaseAuditoria(_BaseMalla):
         self.assertEqual(registro.actor, actor or self.encargado)
         return registro
 
-
 class AuditoriaMallaYAsignacionesTests(_BaseAuditoria, APITestCase):
     def setUp(self):
         self._preparar_api()
 
     # --- Malla ---
-
     def test_iniciar_en_blanco(self):
         resp = self.client.post('/api/mallas/iniciar-dia/', {'fecha': self.futura.isoformat()}, format='json')
         self.assertEqual(resp.status_code, 201)
@@ -118,7 +114,6 @@ class AuditoriaMallaYAsignacionesTests(_BaseAuditoria, APITestCase):
         self.assertFalse(self._registros().exists())
 
     # --- Asignaciones ---
-
     def test_asignar(self):
         turno = self._turno(self._malla(self.futura), self.primero)
         trabajador = self._trabajador()
@@ -176,7 +171,6 @@ class AuditoriaMallaYAsignacionesTests(_BaseAuditoria, APITestCase):
         self.assertEqual(self._registros().count(), 1)
 
     # --- Atomicidad ---
-
     def test_si_la_accion_falla_despues_de_registrar_no_queda_nada(self):
         turno = self._turno(self._malla(self.futura), self.primero)
         trabajador = self._trabajador()
@@ -191,7 +185,6 @@ class AuditoriaMallaYAsignacionesTests(_BaseAuditoria, APITestCase):
                 self.client.post('/api/asignaciones/', {'id_turno': turno.pk, 'id_usuario': trabajador.pk}, format='json')
         self.assertFalse(self._registros().exists())
         self.assertFalse(Asignacion.objects.filter(id_turno=turno).exists())
-
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix='auditoria-tests-'))
 class AuditoriaInasistenciasTests(_BaseAuditoria, APITestCase):
@@ -271,11 +264,8 @@ class AuditoriaInasistenciasTests(_BaseAuditoria, APITestCase):
         self.assertNotIn('licencia', texto)
         self.assertNotIn('motivo', texto)
 
-
 # --- Usuarios ---
-
 NUEVA_PASSWORD = 'Muelle-Sur-99x'
-
 
 class AuditoriaUsuariosTests(APITestCase):
     def setUp(self):
@@ -298,7 +288,6 @@ class AuditoriaUsuariosTests(APITestCase):
         return registro
 
     # --- Crear / editar ---
-
     def test_crear(self):
         resp = self.client.post('/api/usuarios/', {
             'rut': '12.345.678-5', 'nombres': 'Ana', 'apellidos': 'Soto', 'correo': 'ana@test.cl',
@@ -332,7 +321,6 @@ class AuditoriaUsuariosTests(APITestCase):
         self.assertFalse(self._registros().exists())
 
     # --- Desactivar / reactivar ---
-
     def test_desactivar_por_baja(self):
         self.assertEqual(self.client.delete(self.url).status_code, 204)
         registro = self.assertRegistro(Acciones.USUARIO_DESACTIVAR, self.trabajador.pk)
@@ -350,7 +338,6 @@ class AuditoriaUsuariosTests(APITestCase):
         self.assertFalse(self._registros(Acciones.USUARIO_EDITAR).exists())
 
     # --- Contrato ---
-
     def test_cambio_de_contrato(self):
         cppt = Contrato.objects.get(tipo='cppt')
         self.client.patch(self.url, {'id_contrato': cppt.pk}, format='json')
@@ -363,7 +350,6 @@ class AuditoriaUsuariosTests(APITestCase):
         self.assertEqual(ultimo.detalle, {'de': 'cppt', 'a': 'eventual'})
 
     # --- Contraseña ---
-
     def test_password_por_edicion_registra_solo_el_hecho(self):
         resp = self.client.patch(self.url, {'password': NUEVA_PASSWORD}, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)
@@ -404,7 +390,6 @@ class AuditoriaUsuariosTests(APITestCase):
             self.assertNotIn(sensible, texto)
 
     # --- Competencias ---
-
     def _put_competencias(self, datos):
         return self.client.put(f'{self.url}competencias/', datos, format='json')
 
@@ -442,7 +427,6 @@ class AuditoriaUsuariosTests(APITestCase):
         self.assertFalse(self._registros().exists())
 
     # --- El serializer no guarda por su cuenta ---
-
     def test_serializer_no_guarda_sin_el_servicio(self):
         serializer = UsuarioSerializer(self.trabajador, data={'nombres': 'X'}, partial=True)
         self.assertTrue(serializer.is_valid(), serializer.errors)
@@ -454,10 +438,8 @@ class AuditoriaUsuariosTests(APITestCase):
 
 URL_AUDITORIA = '/api/auditoria/'
 
-
 def _local(dia, hora, minuto=0):
     return timezone.make_aware(datetime(dia.year, dia.month, dia.day, hora, minuto))
-
 
 class AuditoriaApiTests(APITestCase):
     def setUp(self):
@@ -484,7 +466,6 @@ class AuditoriaApiTests(APITestCase):
         return [r['id_registro'] for r in resp.data['results']]
 
     # --- Listado ---
-
     def test_lista_del_mas_reciente_al_mas_antiguo_con_actor_y_etiquetas(self):
         resp = self.client.get(URL_AUDITORIA)
         self.assertEqual(resp.status_code, 200)
@@ -511,7 +492,6 @@ class AuditoriaApiTests(APITestCase):
         self.assertEqual(resp.data['pagina'], 2)
 
     # --- Filtros ---
-
     def test_rango_de_fechas_inclusivo_en_hora_local(self):
         self.assertEqual(self._ids(desde=self.dia1, hasta=self.dia1), [self.r1.pk])
         self.assertEqual(self._ids(desde=self.dia2, hasta=self.dia2), [self.r3.pk, self.r2.pk])
@@ -546,7 +526,6 @@ class AuditoriaApiTests(APITestCase):
                 self.assertEqual(self.client.get(URL_AUDITORIA, params).status_code, 400)
 
     # --- Permisos ---
-
     def test_permisos(self):
         for usuario, esperado in ((self.admin, 200), (self.encargado, 200), (self.trabajador, 403)):
             with self.subTest(rol=usuario.id_rol_id):
@@ -568,7 +547,6 @@ class AuditoriaApiTests(APITestCase):
         self.assertIn(Acciones.INASISTENCIA_CREAR, valores)
         self.assertEqual(len(valores), len(set(valores)))
         self.assertIn({'valor': 'malla', 'etiqueta': 'Malla'}, resp.data['entidades'])
-
 
 class AuditoriaFaenasTests(_BaseAuditoria, APITestCase):
     """Detalle de cada acción de faenas y puestos (también en mallas publicadas)."""

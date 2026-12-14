@@ -163,7 +163,6 @@ class TokenRecuperacion(models.Model):
     class Meta:
         db_table = 'token_recuperacion'
 
-
 class HistorialPassword(models.Model):
     """Hashes de contraseñas anteriores (nunca texto plano); se conservan las últimas 5."""
     id_historial = models.AutoField(primary_key=True)
@@ -177,10 +176,6 @@ class HistorialPassword(models.Model):
         db_table = 'historial_password'
         ordering = ['-fecha', '-id_historial']
 
-
-
-
-
 class Puesto(models.Model):
     id_puesto = models.AutoField(primary_key=True)
     nombre_puesto = models.CharField(max_length=50, unique=True)
@@ -188,7 +183,6 @@ class Puesto(models.Model):
 
     def __str__(self):
         return self.nombre_puesto
-
 
 class UsuarioPuesto(models.Model):
     id_usuario_puesto = models.AutoField(primary_key=True)
@@ -201,7 +195,6 @@ class UsuarioPuesto(models.Model):
             models.UniqueConstraint(fields=['id_usuario', 'id_puesto'], name='uniq_usuario_puesto'),
         ]
 
-
 class TipoLicencia(models.Model):
     id_tipo_licencia = models.AutoField(primary_key=True)
     nombre_licencia = models.CharField(max_length=50, unique=True)
@@ -210,7 +203,6 @@ class TipoLicencia(models.Model):
 
     def __str__(self):
         return self.nombre_licencia
-
 
 class UsuarioLicencia(models.Model):
     id_usuario_licencia = models.AutoField(primary_key=True)
@@ -244,7 +236,6 @@ class Maquinaria(models.Model):
 
     def __str__(self):
         return self.nombre_maquinaria
-
 
 class UsuarioMaquinaria(models.Model):
     id_usuario_maquinaria = models.AutoField(primary_key=True)

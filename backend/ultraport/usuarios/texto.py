@@ -1,7 +1,6 @@
 """Normalización de texto para búsquedas que ignoran tildes y mayúsculas."""
 import unicodedata
 
-
 def normalizar_texto(texto):
     """
     Minúsculas, sin tildes ni diacríticos y con un solo espacio entre palabras.

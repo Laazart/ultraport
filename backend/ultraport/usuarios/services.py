@@ -21,7 +21,6 @@ from .validar_rut import normalizar_rut
 
 resend.api_key = settings.RESEND_API_KEY
 
-
 def buscar_usuario_por_identificador(identificador):
     """Devuelve el usuario cuyo correo o RUT coincide, o None.
 
@@ -45,10 +44,8 @@ def buscar_usuario_por_identificador(identificador):
         .first()
     )
 
-
 def _hash(token):
     return hashlib.sha256(token.encode()).hexdigest()
-
 
 def crear_token_recuperacion(usuario):
     TokenRecuperacion.objects.filter(id_usuario=usuario, usado=False).update(usado=True)
@@ -61,11 +58,9 @@ def crear_token_recuperacion(usuario):
     )
     return token
 
-
 def construir_enlace_recuperacion(token):
     """URL de la página RestablecerPassword del frontend (ruta /resetear-password, lee ?token=)."""
     return f"{settings.FRONTEND_URL.rstrip('/')}/resetear-password?{urlencode({'token': token})}"
-
 
 def enviar_correo_recuperacion(usuario, token):
     enlace = construir_enlace_recuperacion(token)
@@ -82,7 +77,6 @@ def enviar_correo_recuperacion(usuario, token):
         ),
     })
 
-
 def validar_token(token):
     registro = (
         TokenRecuperacion.objects
@@ -91,7 +85,6 @@ def validar_token(token):
         .first()
     )
     return registro
-
 
 # --- Escritura de usuarios (con auditoría) ---
 #
@@ -104,10 +97,8 @@ def _validar_password_nueva(usuario, password):
     if password_reutilizada(usuario, password):
         raise DRFValidationError({'password': [MENSAJE_PASSWORD_REUTILIZADA]})
 
-
 def _tipo_contrato(contrato):
     return contrato.tipo if contrato else None
-
 
 @transaction.atomic
 def crear_usuario(datos, *, actor):
@@ -122,7 +113,6 @@ def crear_usuario(datos, *, actor):
         'estado': usuario.estado,
     })
     return usuario
-
 
 @transaction.atomic
 def actualizar_usuario(usuario, datos, *, actor):
@@ -156,7 +146,6 @@ def actualizar_usuario(usuario, datos, *, actor):
         registrar(actor, Acciones.USUARIO_PASSWORD, Entidades.USUARIO, usuario.pk, {'via': 'edicion'})
     return usuario
 
-
 @transaction.atomic
 def desactivar_usuario(usuario, *, actor):
     """Baja lógica. Si ya estaba inactivo no cambia nada ni registra."""
@@ -167,7 +156,6 @@ def desactivar_usuario(usuario, *, actor):
     usuario.save(update_fields=['estado', 'is_active'])
     registrar(actor, Acciones.USUARIO_DESACTIVAR, Entidades.USUARIO, usuario.pk, {'via': 'baja'})
     return usuario
-
 
 @transaction.atomic
 def restablecer_password(registro, password):
@@ -184,12 +172,9 @@ def restablecer_password(registro, password):
     registrar(usuario, Acciones.USUARIO_PASSWORD, Entidades.USUARIO, usuario.pk, {'via': 'restablecer'})
     return usuario
 
-
 # --- Competencias ---
-
 def esta_vencida(fecha_vencimiento):
     return fecha_vencimiento is not None and fecha_vencimiento < timezone.localdate()
-
 
 def advertencias_competencias(usuario):
     """Máquinas certificadas sin la licencia vigente que requieren (no bloquea)."""
@@ -211,7 +196,6 @@ def advertencias_competencias(usuario):
                 'que está vencida.')
     return avisos
 
-
 def _sincronizar(actuales, entrantes, crear, actualizar, quitar):
     """
     Empareja por clave: actualiza las existentes, crea las nuevas y quita las que
@@ -229,7 +213,6 @@ def _sincronizar(actuales, entrantes, crear, actualizar, quitar):
             crear(item)
             resumen['agregados'].append(clave)
     return resumen
-
 
 @transaction.atomic
 def guardar_competencias(usuario, datos, *, actor):

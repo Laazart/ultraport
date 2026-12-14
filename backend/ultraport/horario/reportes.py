@@ -6,7 +6,6 @@ muestren exactamente lo mismo.
 """
 from io import BytesIO
 from xml.sax.saxutils import escape
-
 from django.db.models import Q
 from django.http import HttpResponse
 from django.utils import timezone
@@ -72,21 +71,16 @@ COLUMNAS_INASISTENCIAS_RESTRINGIDA = [
     ('Desde', 2.5), ('Hasta', 2.5), ('Turnos', 2.4), ('Estado', 2.2),
 ]
 
-
 def columnas_malla(completo):
     return COLUMNAS_MALLA_COMPLETA if completo else COLUMNAS_MALLA_RESTRINGIDA
-
 
 def _nombre(usuario):
     return f'{usuario.nombres} {usuario.apellidos}'
 
-
 # ---------------------------------------------------------------- datos
-
 def _area_de(faena):
     """Área general de la faena, o '' si no tiene (no se muestra encabezado de área)."""
     return faena.id_area.nombre_area if faena.id_area else ''
-
 
 def _agrupar_turnos(malla, bloque_filtro=None):
     """{bloque: {faena: [turnos]}}: bloques en secuencia y faenas en el orden de la malla."""
@@ -106,14 +100,12 @@ def _agrupar_turnos(malla, bloque_filtro=None):
         bloques.setdefault(t.id_bloque, {}).setdefault(t.id_faena, []).append(t)
     return bloques
 
-
 def _asignaciones_activas(turno):
     """Asignaciones vigentes del turno por apellidos y nombres, sin importar tildes ni mayúsculas."""
     activas = [a for a in turno.asignaciones.all() if a.estado in ESTADOS_ACTIVOS]
     return sorted(activas, key=lambda a: (
         normalizar_texto(a.id_usuario.apellidos), normalizar_texto(a.id_usuario.nombres), a.id_usuario_id,
     ))
-
 
 def _datos_asignacion(turno, asignacion):
     u = asignacion.id_usuario
@@ -128,10 +120,8 @@ def _datos_asignacion(turno, asignacion):
         'Estado': asignacion.get_estado_display(),
     }
 
-
 def _fila(datos, columnas):
     return [datos.get(nombre, '') for nombre, _ in columnas]
-
 
 def reporte_malla(malla, bloque_filtro=None, completo=True):
     """
@@ -192,7 +182,6 @@ def reporte_malla(malla, bloque_filtro=None, completo=True):
         ),
     }
 
-
 def json_malla(malla, bloque_filtro=None, completo=True):
     """Vista previa del reporte de malla: mismos grupos, columnas y filas que el PDF y el Excel."""
     reporte = reporte_malla(malla, bloque_filtro, completo)
@@ -236,21 +225,17 @@ def json_malla(malla, bloque_filtro=None, completo=True):
         ],
     }
 
-
 def _etiqueta_bloque(bloque):
     return ETIQUETA_BLOQUE.get(bloque.nombre_bloque, bloque.nombre_bloque)
 
-
 def _horario_bloque(bloque):
     return f'{bloque.hora_inicio:%H:%M} a {bloque.hora_termino:%H:%M}'
-
 
 def _cruza_rango(desde, hasta):
     """Condición: el período [fecha_inicio, fecha_fin] del aviso se cruza con [desde, hasta]."""
     return Q(fecha_inicio__lte=hasta) & (
         Q(fecha_fin__gte=desde) | Q(fecha_fin__isnull=True, fecha_inicio__gte=desde)
     )
-
 
 def inasistencias_en_rango(desde, hasta, estado=None):
     """Avisos cuyo período [fecha_inicio, fecha_fin] se cruza con [desde, hasta]."""
@@ -264,7 +249,6 @@ def inasistencias_en_rango(desde, hasta, estado=None):
     if estado:
         qs = qs.filter(estado=estado)
     return list(qs)
-
 
 def pendientes_fuera_del_periodo(desde, hasta):
     """
@@ -284,7 +268,6 @@ def pendientes_fuera_del_periodo(desde, hasta):
         'hasta_mas_reciente': max(fin or inicio for inicio, fin in fechas).isoformat(),
     }
 
-
 def _datos_inasistencia(n):
     u = n.id_usuario
     return {
@@ -298,7 +281,6 @@ def _datos_inasistencia(n):
         'Turnos': texto_turnos_aviso(n),
         'Estado': n.get_estado_display(),
     }
-
 
 def reporte_inasistencias(desde, hasta, estado=None, completo=True):
     """
@@ -339,14 +321,12 @@ def reporte_inasistencias(desde, hasta, estado=None, completo=True):
         ),
     }
 
-
 def _valor_json(valor):
     if valor is None:
         return None
     if hasattr(valor, 'isoformat'):
         return valor.isoformat()
     return valor
-
 
 def _datos_aviso(n, completo, request=None):
     """Lo que la bandeja necesita para actuar sobre la fila (no va al PDF ni al Excel)."""
@@ -359,7 +339,6 @@ def _datos_aviso(n, completo, request=None):
         'url_adjunto': url,
         'telefono': n.id_usuario.telefono if completo else None,
     }
-
 
 def json_inasistencias(desde, hasta, estado=None, completo=True, request=None):
     """
@@ -385,9 +364,7 @@ def json_inasistencias(desde, hasta, estado=None, completo=True, request=None):
         ],
     }
 
-
 # ---------------------------------------------------------------- PDF
-
 def _pie(canvas, doc, titulo):
     canvas.saveState()
     canvas.setFont('Helvetica', 8)
@@ -395,7 +372,6 @@ def _pie(canvas, doc, titulo):
     canvas.drawString(1.5 * cm, 1 * cm, f'{titulo} · Ultraport')
     canvas.drawRightString(doc.pagesize[0] - 1.5 * cm, 1 * cm, f'Página {doc.page}')
     canvas.restoreState()
-
 
 def _estilo_tabla(filas):
     estilo = [
@@ -412,7 +388,6 @@ def _estilo_tabla(filas):
         estilo.append(('BACKGROUND', (0, i), (-1, i), FILA_ALTA))
     return TableStyle(estilo)
 
-
 def _texto_pdf(valor):
     if valor is None:
         return ''
@@ -421,7 +396,6 @@ def _texto_pdf(valor):
     if hasattr(valor, 'strftime'):
         return valor.strftime('%d-%m-%Y')
     return str(valor)
-
 
 def _tabla_pdf(columnas, filas_datos, texto_vacio):
     filas = [[nombre for nombre, _ in columnas]]
@@ -433,7 +407,6 @@ def _tabla_pdf(columnas, filas_datos, texto_vacio):
     tabla.setStyle(_estilo_tabla(filas))
     return tabla
 
-
 def _documento(buffer, titulo):
     return SimpleDocTemplate(
         buffer, pagesize=landscape(A4),
@@ -441,12 +414,10 @@ def _documento(buffer, titulo):
         title=titulo, author='Ultraport',
     )
 
-
 def _respuesta(contenido, content_type, nombre):
     respuesta = HttpResponse(contenido, content_type=content_type)
     respuesta['Content-Disposition'] = f'attachment; filename="{nombre}"'
     return respuesta
-
 
 def _construir_pdf(titulo, elementos):
     buffer = BytesIO()
@@ -457,11 +428,9 @@ def _construir_pdf(titulo, elementos):
     )
     return buffer.getvalue()
 
-
 def _nombre_archivo_malla(malla, bloque_filtro, extension):
     sufijo = f'_{bloque_filtro}' if bloque_filtro else ''
     return f'horario_{malla.fecha}{sufijo}.{extension}'
-
 
 def pdf_malla(malla, bloque_filtro=None, completo=True):
     reporte = reporte_malla(malla, bloque_filtro, completo)
@@ -495,7 +464,6 @@ def pdf_malla(malla, bloque_filtro=None, completo=True):
         _nombre_archivo_malla(malla, bloque_filtro, 'pdf'),
     )
 
-
 def pdf_inasistencias(desde, hasta, estado=None, completo=True):
     reporte = reporte_inasistencias(desde, hasta, estado, completo)
     columnas = reporte['columnas']
@@ -513,14 +481,11 @@ def pdf_inasistencias(desde, hasta, estado=None, completo=True):
         f'inasistencias_{desde}_{hasta}.pdf',
     )
 
-
 # ---------------------------------------------------------------- Excel
-
 _XLSX_RELLENO_ENCABEZADO = PatternFill('solid', fgColor='0A1420')
 _XLSX_FUENTE_ENCABEZADO = Font(bold=True, color='FFFFFF')
 _XLSX_FILA_ENCABEZADO = 4
 _XLSX_FORMATO = {'fecha': 'DD-MM-YYYY', 'fecha_hora': 'DD-MM-YYYY HH:MM'}
-
 
 def _libro_xlsx(titulo_hoja, titulo, subtitulo, columnas, filas, nota=None):
     """Hoja con título (fila 1), subtítulo (fila 2), nota opcional (fila 3) y la tabla desde la fila 4."""
@@ -558,11 +523,9 @@ def _libro_xlsx(titulo_hoja, titulo, subtitulo, columnas, filas, nota=None):
     libro.save(buffer)
     return buffer.getvalue()
 
-
 COLUMNAS_XLSX_MALLA_PREFIJO = [
     ('Bloque', 2), ('Horario', 2.5), ('Faena', 3.5), ('Área', 3), ('Cupos', 1.5),
 ]
-
 
 def xlsx_malla(malla, bloque_filtro=None, completo=True):
     reporte = reporte_malla(malla, bloque_filtro, completo)
@@ -590,7 +553,6 @@ def xlsx_malla(malla, bloque_filtro=None, completo=True):
         nota=reporte['linea_resumen'],
     )
     return _respuesta(contenido, CONTENT_TYPE_XLSX, _nombre_archivo_malla(malla, bloque_filtro, 'xlsx'))
-
 
 def xlsx_inasistencias(desde, hasta, estado=None, completo=True):
     reporte = reporte_inasistencias(desde, hasta, estado, completo)
