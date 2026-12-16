@@ -1,13 +1,16 @@
 from django.conf import settings
 from django.conf.urls.static import static
-from django.contrib import admin
+# importacion del administrador
+# from django.contrib import admin
+
 from django.urls import path, include
 
 from .health import health
 def api_no_encontrada(request, *args, **kwargs):
     return JsonResponse({'detail': 'Recurso no encontrado.'}, status=404)
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    # activador de django panel
+    # path('admin/', admin.site.urls),
     path('api/health/', health, name='health'),
     path('api/', include('usuarios.urls')),
     path('api/', include('horario.urls')),

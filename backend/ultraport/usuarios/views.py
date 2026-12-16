@@ -12,7 +12,6 @@ from .services import (
 )
 from .permissions import Permisos, TienePermiso
 from .models import Usuario, Rol, Contrato, Puesto, TipoLicencia, Maquinaria, UsuarioPuesto, UsuarioLicencia, UsuarioMaquinaria
-from django.utils import timezone
 from django.db.models import Exists, OuterRef, Prefetch, Q
 from rest_framework.exceptions import ValidationError
 from .texto import normalizar_texto

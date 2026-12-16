@@ -3,7 +3,6 @@ from django.db import models
 from datetime import date, datetime, timedelta
 from django.db.models import Q
 from django.db.models.functions import Lower
-from django.utils import timezone
 from usuarios.models import Usuario, Puesto, TipoLicencia, Maquinaria
 
 class NotificacionInasistencia(models.Model):

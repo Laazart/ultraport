@@ -4,8 +4,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.shortcuts import get_object_or_404
+from django.db.models import Prefetch
 from usuarios.permissions import Permisos, TienePermiso, tiene_permiso
-from .models import Area, BloqueTurno, Faena, NotificacionInasistencia, Malla, Turno, Asignacion
+from .models import Area, BloqueTurno, Faena, NotificacionInasistencia, Malla, Turno, Asignacion, ESTADOS_ACTIVOS
 from datetime import timedelta, date
 from django.utils import timezone
 from rest_framework.decorators import action
@@ -107,7 +108,18 @@ class MallaViewSet(viewsets.ReadOnlyModelViewSet):
             .prefetch_related(
                 'faenas__id_area',
                 'turnos__id_bloque', 'turnos__id_faena__id_area', 'turnos__id_puesto',
-                'turnos__asignaciones__id_usuario',
+                Prefetch(
+                    'turnos__asignaciones',
+                    queryset=(
+                        Asignacion.objects
+                        .filter(estado__in=ESTADOS_ACTIVOS)
+                        .select_related('id_usuario__id_contrato')
+                        .prefetch_related(
+                            'id_usuario__maquinarias__id_maquinaria',
+                            'id_usuario__licencias',
+                        )
+                    ),
+                ),
             )
             .order_by('-fecha')
         )

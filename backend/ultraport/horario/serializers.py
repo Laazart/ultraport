@@ -152,7 +152,10 @@ class AsignacionSerializer(serializers.ModelSerializer):
         return c.get_tipo_display() if c else None
 
     def get_maquina(self, obj):
-        maquinas = obj.id_usuario.maquinarias.select_related('id_maquinaria')
+        cache_usuario = getattr(obj.id_usuario, '_prefetched_objects_cache', {})
+        maquinas = cache_usuario.get('maquinarias')
+        if maquinas is None:
+            maquinas = obj.id_usuario.maquinarias.select_related('id_maquinaria')
         nombres = [um.id_maquinaria.nombre_maquinaria for um in maquinas]
         return ', '.join(nombres) or None
 
@@ -195,7 +198,11 @@ class TurnoSerializer(serializers.ModelSerializer):
         return cache[obj.id_malla_id]
 
     def get_asignaciones(self, obj):
-        activas = obj.asignaciones.filter(estado__in=ESTADOS_ACTIVOS)
+        cache_asignaciones = getattr(obj, '_prefetched_objects_cache', {})
+        if 'asignaciones' in cache_asignaciones:
+            activas = obj.asignaciones.all()
+        else:
+            activas = obj.asignaciones.filter(estado__in=ESTADOS_ACTIVOS)
         coberturas = self._coberturas(obj)
 
         def con(estado):

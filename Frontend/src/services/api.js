@@ -16,6 +16,19 @@ const http = axios.create({
   transitional: { clarifyTimeoutError: true },
 });
 
+http.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('refresh_token');
+      localStorage.removeItem('usuario');
+      window.dispatchEvent(new Event('auth:expired'));
+    }
+    return Promise.reject(error);
+  },
+);
+
 export const esTimeout = (err) => err?.code === 'ETIMEDOUT';
 
 /**

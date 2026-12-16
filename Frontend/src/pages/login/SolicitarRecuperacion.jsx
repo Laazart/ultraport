@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import authService from '../../services/auth';
 import { esTimeout, MENSAJE_TIMEOUT } from '../../services/api';
 import './login.css'; 
@@ -10,8 +10,6 @@ function SolicitarRecuperacion() {
   const [mensaje, setMensaje] = useState('');
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
-  
-  const navigate = useNavigate();
 
   const handleSolicitar = async (e) => {
     e.preventDefault();
